@@ -76,12 +76,6 @@ python3 -c 'from PIL import Image' || {
   echo "Missing Python image dependency: install Debian package python3-pil." >&2
   exit 3
 }
-mkdir -p config/includes.chroot/etc/initramfs-tools/hooks \
-  config/includes.chroot/etc/initramfs-tools/scripts/init-premount
-install -m 0755 "$PROJECT_DIR/initramfs/hooks/isox-persistent-luks" \
-  config/includes.chroot/etc/initramfs-tools/hooks/isox-persistent-luks
-install -m 0755 "$PROJECT_DIR/initramfs/scripts/init-premount/isox-persistent-luks" \
-  config/includes.chroot/etc/initramfs-tools/scripts/init-premount/isox-persistent-luks
 if [[ "$WATERMARK_ENABLED" == 1 ]]; then
   for cmd in make openssl; do
     command -v "$cmd" >/dev/null 2>&1 || { echo "المتطلب الاختياري غير موجود: $cmd" >&2; exit 3; }
@@ -147,6 +141,13 @@ done
 dpkg-query -W -f='${Package}=${Version}\n' live-build debootstrap squashfs-tools xorriso openssl
 df -h "$PROJECT_DIR"
 "$PROJECT_DIR/auto/config"
+
+mkdir -p config/includes.chroot/etc/initramfs-tools/hooks \
+  config/includes.chroot/etc/initramfs-tools/scripts/init-premount
+install -m 0755 "$PROJECT_DIR/initramfs/hooks/isox-persistent-luks" \
+  config/includes.chroot/etc/initramfs-tools/hooks/isox-persistent-luks
+install -m 0755 "$PROJECT_DIR/initramfs/scripts/init-premount/isox-persistent-luks" \
+  config/includes.chroot/etc/initramfs-tools/scripts/init-premount/isox-persistent-luks
 
 mkdir -p config/package-lists \
   config/bootloaders/isolinux \

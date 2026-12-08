@@ -67,8 +67,11 @@ assert "mangohud" in packages
 assert "cryptsetup" in packages and "cryptsetup-initramfs" in packages
 assert "isox-persistent-luks" in build
 assert (ROOT / "initramfs/hooks/isox-persistent-luks").is_file()
-assert build.index('install -m 0755 "$PROJECT_DIR/initramfs/hooks/isox-persistent-luks"') < build.index(
-    'if [[ "$WATERMARK_ENABLED" == 1 ]]; then'
+assert build.index('cd "$BUILD_DIR"') < build.index(
+    'install -m 0755 "$PROJECT_DIR/initramfs/hooks/isox-persistent-luks"'
+) < build.index(
+    'if [[ "$WATERMARK_ENABLED" == 1 ]]; then',
+    build.index('install -m 0755 "$PROJECT_DIR/initramfs/hooks/isox-persistent-luks"'),
 ), "encrypted persistence initramfs support must be included independently of watermark"
 luks_script = (ROOT / "initramfs/scripts/init-premount/isox-persistent-luks").read_text()
 assert "LABEL=isox-persistence" in luks_script
