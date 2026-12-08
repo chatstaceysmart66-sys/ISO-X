@@ -88,6 +88,44 @@ create_persistence_partition() {
   printf 'Persistence partition created: %s (label persistence; / union).\n' "$partition"
 }
 
+create_encrypted_persistence_partition() {
+  local device="$1" first_free partition_size partition_spec partition mapper="isox-persistence"
+
+  read -r first_free partition_size < <(persistence_partition_bounds "$device") ||
+    { echo "تعذر حساب مساحة قسم persistence المشفر." >&2; return 22; }
+  partition_spec="$(sfdisk_partition_node "$device" before)" ||
+    { echo "رفض: لا يمكن إثبات جدول MBR hybrid المتوقع؛ لم يُنشأ قسم مشفر." >&2; return 24; }
+  [[ "$partition_spec" == 3 ]] ||
+    { echo "رفض: لم يتبقّ موضع MBR ثالث للقسم المشفر." >&2; return 24; }
+  printf 'start=%s, size=%s, type=83\n' "$first_free" "$partition_size" |
+    sfdisk --append --no-reread --wipe never "$device" ||
+    { echo "فشل إضافة قسم Linux مشفر إلى جدول MBR." >&2; return 25; }
+  partition="$(sfdisk_partition_node "$device" after "$first_free" "$partition_size")" ||
+    { echo "فشل التحقق من قسم MBR المشفر." >&2; return 26; }
+  partprobe "$device" || { echo "تعذر تحديث جدول الأقسام." >&2; return 27; }
+  udevadm settle || { echo "فشل انتظار استقرار أجهزة udev." >&2; return 28; }
+  is_block_device "$partition" || { echo "لم يظهر جهاز القسم المشفر المتوقع: $partition." >&2; return 27; }
+
+  cryptsetup luksFormat --type luks2 --label isox-persistence "$partition" ||
+    { echo "رفض إعداد LUKS على $partition." >&2; return 29; }
+  cryptsetup open "$partition" "$mapper" ||
+    { echo "تعذر فتح القسم المشفر مؤقتاً." >&2; return 30; }
+  mkfs.ext4 -F -m 0 -L persistence "/dev/mapper/$mapper" ||
+    { cryptsetup close "$mapper" || true; echo "تعذر تهيئة النظام المشفر." >&2; return 31; }
+  PERSISTENCE_MOUNT="$(mktemp -d "${TMPDIR:-/tmp}/isox-persistence.XXXXXX")"
+  mount "/dev/mapper/$mapper" "$PERSISTENCE_MOUNT"
+  PERSISTENCE_MOUNTED=1
+  printf '/ union\n' > "$PERSISTENCE_MOUNT/persistence.conf"
+  sync
+  umount "$PERSISTENCE_MOUNT"
+  PERSISTENCE_MOUNTED=0
+  rmdir -- "$PERSISTENCE_MOUNT"
+  PERSISTENCE_MOUNT=""
+  cryptsetup close "$mapper" ||
+    { echo "تم إنشاء القسم، لكن تعذر إغلاق خريطة التشفير." >&2; return 32; }
+  printf 'Encrypted persistence partition created: %s (LUKS2; / union).\n' "$partition"
+}
+
 persistence_partition_bounds() {
   local device="$1" sector_size disk_sectors iso_sectors first_free last_free min_sectors
   sector_size="$(blockdev --getss "$device")"
@@ -151,20 +189,24 @@ PY
 
 main() {
   local iso="${1:-}" mode="${2:-persistence}" disk device capacity model confirmation
-  [[ -n "$iso" ]] || { echo "الاستخدام: $0 /path/to/ISO-X-0.4.0-live-amd64.iso [persistence|no]" >&2; return 2; }
-  [[ "$mode" == "no" || "$mode" == "persistence" ]] || {
-    echo "الوضع يقبل no أو persistence فقط." >&2; return 3;
+  [[ -n "$iso" ]] || { echo "الاستخدام: $0 /path/to/ISO-X-0.4.0-live-amd64.iso [persistence|encrypted|no]" >&2; return 2; }
+  [[ "$mode" == "no" || "$mode" == "persistence" || "$mode" == "encrypted" ]] || {
+    echo "الوضع يقبل no أو persistence أو encrypted فقط." >&2; return 3;
   }
   for cmd in sha256sum xorriso lsblk blockdev dd findmnt; do
     command -v "$cmd" >/dev/null 2>&1 || { echo "الأداة المطلوبة غير موجودة: $cmd" >&2; return 4; }
   done
-  if [[ "$mode" == "persistence" ]]; then
+  if [[ "$mode" == "persistence" || "$mode" == "encrypted" ]]; then
     for cmd in sfdisk python3 mkfs.ext4 mount umount partprobe udevadm; do
       command -v "$cmd" >/dev/null 2>&1 || { echo "ميزة persistence تتطلب الأداة غير الموجودة: $cmd" >&2; return 4; }
     done
   fi
+  if [[ "$mode" == "encrypted" ]]; then
+    command -v cryptsetup >/dev/null 2>&1 ||
+      { echo "persistence المشفر يتطلب cryptsetup." >&2; return 4; }
+  fi
   validate_iso "$iso" || return $?
-  if [[ "$mode" == "persistence" ]]; then
+  if [[ "$mode" == "persistence" || "$mode" == "encrypted" ]]; then
     sfdisk_partition_node "$iso" before >/dev/null ||
       { echo "رفض: ملف ISO لا يحمل جدول MBR hybrid المتوقع؛ لم تتم الكتابة." >&2; return 16; }
   fi
@@ -195,7 +237,7 @@ main() {
   fi
   capacity="$(blockdev --getsize64 "$device")"
   (( capacity >= ISO_BYTES )) || { echo "رفض: سعة $device ($capacity bytes) أصغر من ISO ($ISO_BYTES bytes)." >&2; return 12; }
-  if [[ "$mode" == "persistence" ]] && ! persistence_partition_bounds "$device" >/dev/null; then
+  if [[ "$mode" != "no" ]] && ! persistence_partition_bounds "$device" >/dev/null; then
     echo "رفض: يلزم 1 GiB على الأقل من المساحة القابلة للعنونة بعد الصورة لقسم persistence." >&2
     return 13
   fi
@@ -207,6 +249,9 @@ main() {
   if [[ "$mode" == "persistence" ]]; then
     read -rp "سيُنشأ قسم persistence ext4 في المساحة المتبقية. اكتب CREATE PERSISTENCE: " confirmation
     [[ "$confirmation" == "CREATE PERSISTENCE" ]] || { echo "أُلغي؛ لم تتم الكتابة."; return 15; }
+  elif [[ "$mode" == "encrypted" ]]; then
+    read -rp "سيُنشأ قسم persistence مشفر LUKS2. اكتب CREATE ENCRYPTED PERSISTENCE: " confirmation
+    [[ "$confirmation" == "CREATE ENCRYPTED PERSISTENCE" ]] || { echo "أُلغي؛ لم تتم الكتابة."; return 15; }
   fi
 
   printf '%s  %s\n' "$ACTUAL_SHA256" "$iso"
@@ -214,6 +259,8 @@ main() {
   sync
   if [[ "$mode" == "persistence" ]]; then
     create_persistence_partition "$device" "$disk"
+  elif [[ "$mode" == "encrypted" ]]; then
+    create_encrypted_persistence_partition "$device" "$disk"
   fi
   echo "اكتمل نسخ الصورة إلى $device. افحص جدول الأقسام قبل فصل الفلاشة."
 }

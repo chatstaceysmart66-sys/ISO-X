@@ -3,6 +3,7 @@ from pathlib import Path
 import re
 
 workflow = (Path(__file__).resolve().parents[1] / ".github/workflows/iso-build.yml").read_text()
+assert "feature/isox-cachyos-build-and-runtime" in workflow
 
 
 def job(name):

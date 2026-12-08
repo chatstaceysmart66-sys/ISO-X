@@ -23,12 +23,15 @@ cat > /etc/lightdm/lightdm.conf.d/50-isox-live-autologin.conf <<'EOF'
 [Seat:*]
 autologin-user=user
 autologin-user-timeout=0
-autologin-session=openbox
-user-session=openbox
+autologin-session=xfce
+user-session=xfce
 EOF
-test -r /usr/share/xsessions/openbox.desktop || {
-  echo "Openbox X session is missing; LightDM autologin cannot start the ISO-X desktop." >&2
+test -r /usr/share/xsessions/xfce.desktop || {
+  echo "XFCE X session is missing; ISO-X cannot use the default desktop session." >&2
   exit 1
+}
+test -r /usr/share/xsessions/openbox.desktop || {
+  echo "Warning: Openbox fallback session is missing." >&2
 }
 if command -v systemctl >/dev/null 2>&1; then
   systemctl enable NetworkManager.service

@@ -12,6 +12,8 @@ live-config-systemd
 user-setup
 systemd-sysv
 initramfs-tools
+cryptsetup
+cryptsetup-initramfs
 xserver-xorg
 xinit
 openbox
@@ -64,6 +66,8 @@ pavucontrol
 alsa-utils
 alsa-ucm-conf
 # Firmware for Intel SST/SOF devices; absence can leave laptop audio unavailable.
+pciutils
+usbutils
 firmware-intel-sound
 firmware-sof-signed
 volumeicon-alsa
@@ -144,6 +148,15 @@ vlc-l10n
 debian-installer-launcher
 # Functional desktop applications and Windows-like equivalents
 thunar
+xclip
+xfce4
+xfce4-goodies
+xfce4-pulseaudio-plugin
+xfce4-whiskermenu-plugin
+picom
+power-profiles-daemon
+gamemode
+mangohud
 gvfs
 gvfs-backends
 udisks2

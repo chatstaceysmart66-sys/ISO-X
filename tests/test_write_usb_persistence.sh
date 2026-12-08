@@ -37,6 +37,7 @@ with open(sys.argv[1], "r+b") as device:
 PY
 
 source "$ROOT/scripts/write-usb.sh"
+# shellcheck disable=SC2034 # Read by persistence_partition_bounds from the sourced writer.
 ISO_BYTES=$((16 * 1024 * 1024))
 
 blockdev() {

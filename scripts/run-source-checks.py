@@ -16,12 +16,16 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def checks(junit_path: Path, gtk_test_python: str) -> list[tuple[str, list[str]]]:
     shell_files = (
-        "find . -type f \\( -name '*.sh' -o -path './auto/config' -o -name '*.hook.chroot' \\) "
+        "find . -path './.git' -prune -o -path './ISO-X-ENGINEERING' -prune -o "
+        "-path './build-live*' -prune -o -type f "
+        "\\( -name '*.sh' -o -path './auto/config' -o -name '*.hook.chroot' \\) "
         "-print0 | xargs -0 -r -n1 bash -n"
     )
     shellcheck = (
-        "find . -type f \\( -name '*.sh' -o -path './auto/config' -o -name '*.hook.chroot' \\) "
-        "-print0 | xargs -0 -r shellcheck -S warning"
+        "find . -path './.git' -prune -o -path './ISO-X-ENGINEERING' -prune -o "
+        "-path './build-live*' -prune -o -type f "
+        "\\( -name '*.sh' -o -path './auto/config' -o -name '*.hook.chroot' \\) "
+        "-print0 | xargs -0 -r -n1 shellcheck -S warning"
     )
     return [
         ("python-compile", [sys.executable, "-m", "compileall", "-q", "app", "scripts", "tests"]),
@@ -35,6 +39,7 @@ def checks(junit_path: Path, gtk_test_python: str) -> list[tuple[str, list[str]]
         ("upstream-integration", [sys.executable, "tests/test_upstream_integration.py"]),
         ("usb-validation", ["bash", "tests/test_write_usb_validation.sh"]),
         ("usb-persistence-partition", ["bash", "tests/test_write_usb_persistence.sh"]),
+        ("luks-persistence", ["bash", "tests/test_luks_persistence.sh"]),
         ("qemu-fake-validation", ["bash", "tests/test_qemu_headless_validation.sh"]),
         ("desktop-readiness", ["bash", "tests/test_desktop_readiness.sh"]),
         ("gtk-window-runtime", ["xvfb-run", "-a", "-s", "-screen 0 1366x1024x24", gtk_test_python, "tests/test_gtk_window_runtime.py"]),

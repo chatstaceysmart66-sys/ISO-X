@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<actions>
+  <action>
+    <icon>utilities-terminal</icon>
+    <name>Open Terminal Here</name>
+    <name xml:lang="ar">فتح الطرفية هنا</name>
+    <command>xfce4-terminal --working-directory=%f</command>
+    <description>Open XFCE Terminal in the selected directory</description>
+    <description xml:lang="ar">فتح طرفية XFCE في المجلد المحدد</description>
+    <patterns>*</patterns>
+    <startupNotify>true</startupNotify>
+    <directories/>
+  </action>
+  <action>
+    <icon>document-properties</icon>
+    <name>Open in Thunar</name>
+    <name xml:lang="ar">فتح في Thunar</name>
+    <command>thunar %f</command>
+    <description>Open the selected item in Thunar</description>
+    <description xml:lang="ar">فتح العنصر المحدد في Thunar</description>
+    <patterns>*</patterns>
+    <startupNotify>true</startupNotify>
+  </action>
+  <action>
+    <icon>package-x-generic</icon>
+    <name>Compress Here</name>
+    <name xml:lang="ar">ضغط الملفات هنا</name>
+    <command>file-roller --add %F</command>
+    <description>Create an archive with File Roller</description>
+    <description xml:lang="ar">إنشاء أرشيف باستخدام File Roller</description>
+    <patterns>*</patterns>
+    <startupNotify>true</startupNotify>
+  </action>
+  <action>
+    <icon>application-x-tar</icon>
+    <name>Extract Here</name>
+    <name xml:lang="ar">فك الضغط هنا</name>
+    <command>file-roller --extract-here %F</command>
+    <description>Extract archives in the current directory</description>
+    <description xml:lang="ar">فك ضغط الأرشيف في المجلد الحالي</description>
+    <patterns>*.zip;*.tar;*.tar.gz;*.tgz;*.tar.xz;*.txz;*.7z;*.rar</patterns>
+  </action>
+  <action>
+    <icon>edit-copy</icon>
+    <name>Copy Location</name>
+    <name xml:lang="ar">نسخ موقع الملف</name>
+    <command>sh -c 'printf "%s" "$1" | xclip -selection clipboard' sh %f</command>
+    <description>Copy the selected path to the clipboard</description>
+    <description xml:lang="ar">نسخ مسار الملف إلى الحافظة</description>
+    <patterns>*</patterns>
+  </action>
+</actions>

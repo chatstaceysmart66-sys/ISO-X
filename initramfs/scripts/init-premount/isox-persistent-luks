@@ -1,0 +1,31 @@
+#!/bin/sh
+PREREQ=""
+prereqs()
+{
+    echo "$PREREQ"
+}
+case "$1" in
+    prereqs)
+        prereqs
+        exit 0
+    ;;
+esac
+
+# The USB writer labels its LUKS2 container explicitly; do not unlock unrelated
+# encrypted disks found in the live environment.
+devices=$(blkid -t LABEL=isox-persistence -t TYPE=crypto_LUKS -o device 2>/dev/null) || devices=""
+[ -n "$devices" ] || exit 0
+
+for device in $devices; do
+    if ! cryptsetup isLuks "$device" 2>/dev/null; then
+        echo "ISO-X: labeled persistence device is not a valid LUKS container: $device" >&2
+        continue
+    fi
+    if cryptsetup open "$device" isox-persistence; then
+        udevadm settle
+        exit 0
+    fi
+    echo "ISO-X: encrypted persistence was not unlocked; continuing without persistence." >&2
+    exit 0
+done
+exit 0

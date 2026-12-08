@@ -4,6 +4,8 @@ on:
   push:
     branches:
       - fix/isox-build-and-runtime
+      - feature/isox-cachyos-debian-rebuild
+      - feature/isox-cachyos-build-and-runtime
   workflow_dispatch:
 
 permissions:

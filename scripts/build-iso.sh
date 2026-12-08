@@ -76,6 +76,12 @@ python3 -c 'from PIL import Image' || {
   echo "Missing Python image dependency: install Debian package python3-pil." >&2
   exit 3
 }
+mkdir -p config/includes.chroot/etc/initramfs-tools/hooks \
+  config/includes.chroot/etc/initramfs-tools/scripts/init-premount
+install -m 0755 "$PROJECT_DIR/initramfs/hooks/isox-persistent-luks" \
+  config/includes.chroot/etc/initramfs-tools/hooks/isox-persistent-luks
+install -m 0755 "$PROJECT_DIR/initramfs/scripts/init-premount/isox-persistent-luks" \
+  config/includes.chroot/etc/initramfs-tools/scripts/init-premount/isox-persistent-luks
 if [[ "$WATERMARK_ENABLED" == 1 ]]; then
   for cmd in make openssl; do
     command -v "$cmd" >/dev/null 2>&1 || { echo "المتطلب الاختياري غير موجود: $cmd" >&2; exit 3; }
@@ -163,6 +169,10 @@ mkdir -p config/package-lists \
   config/includes.chroot/etc/skel/.config/systemd/user/timers.target.wants \
   "config/includes.chroot/etc/skel/سطح المكتب" \
   config/includes.chroot/etc/xdg/openbox \
+  config/includes.chroot/etc/xdg/picom \
+  config/includes.chroot/etc/xdg/autostart \
+  config/includes.chroot/etc/xdg/Thunar \
+  config/includes.chroot/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml \
   config/hooks/live \
   config/includes.chroot/etc/NetworkManager
 
@@ -212,6 +222,33 @@ install -m 0644 "$PROJECT_DIR/docs/SHORTCUTS_AR.md" config/includes.chroot/usr/s
 install -m 0644 "$PROJECT_DIR/docs/KNOWN_WARNINGS_AR.md" config/includes.chroot/usr/share/doc/iso-x/KNOWN_WARNINGS_AR.md
 install -m 0644 "$PROJECT_DIR/docs/UPSTREAM_REVIEW_AR.md" config/includes.chroot/usr/share/doc/iso-x/UPSTREAM_REVIEW_AR.md
 install -m 0755 "$PROJECT_DIR/scripts/isox-speedtest" config/includes.chroot/usr/local/bin/isox-speedtest
+install -m 0755 "$PROJECT_DIR/scripts/isox-hardware-probe.py" config/includes.chroot/usr/local/bin/isox-hardware-probe
+install -m 0755 "$PROJECT_DIR/scripts/isox-driver-manager.py" config/includes.chroot/usr/local/bin/isox-driver-manager
+install -m 0755 "$PROJECT_DIR/scripts/isox-system-control.py" config/includes.chroot/usr/local/bin/isox-system-control
+install -m 0755 "$PROJECT_DIR/scripts/isox-power-profile.py" config/includes.chroot/usr/local/bin/isox-power-profile
+cat > config/includes.chroot/etc/xdg/picom/isox.conf <<'PICOM'
+backend = "glx";
+vsync = true;
+shadow = true;
+shadow-radius = 12;
+shadow-opacity = 0.38;
+fading = true;
+fade-in-step = 0.035;
+fade-out-step = 0.035;
+fade-delta = 4;
+corner-radius = 8;
+active-opacity = 1.0;
+inactive-opacity = 0.96;
+PICOM
+cat > config/includes.chroot/etc/xdg/autostart/isox-compositor.desktop <<'DESKTOP'
+[Desktop Entry]
+Type=Application
+Name=ISO-X Compositor
+Exec=picom --config /etc/xdg/picom/isox.conf --daemon
+Terminal=false
+OnlyShowIn=XFCE;
+X-GNOME-Autostart-enabled=true
+DESKTOP
 install -m 0755 "$PROJECT_DIR/scripts/write-usb.sh" config/includes.chroot/usr/local/sbin/isox-write-usb
 install -m 0644 "$PROJECT_DIR/db/schema.sql" config/includes.chroot/usr/share/iso-x/db/schema.sql
 install -m 0644 "$PROJECT_DIR/db/migrations/002_isox_020.sql" config/includes.chroot/usr/share/iso-x/db/migrations/002_isox_020.sql
@@ -300,6 +337,10 @@ install -m 0644 "$PROJECT_DIR/scripts/secure-vault.py" config/includes.chroot/us
 
 install -D -m 0644 "$PROJECT_DIR/desktop/tint2rc" config/includes.chroot/etc/iso-x/tint2rc
 install -D -m 0644 "$PROJECT_DIR/desktop/openbox-menu.xml" config/includes.chroot/etc/iso-x/openbox-menu.xml
+install -D -m 0644 "$PROJECT_DIR/desktop/thunar-uca.xml" config/includes.chroot/etc/xdg/Thunar/uca.xml
+install -m 0644 "$PROJECT_DIR/desktop/xfce4-panel.xml" config/includes.chroot/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml
+install -m 0644 "$PROJECT_DIR/desktop/xfwm4.xml" config/includes.chroot/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml
+install -m 0644 "$PROJECT_DIR/desktop/xfce4-desktop.xml" config/includes.chroot/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml
 
 # Seed GTK/PCManFM dark theme, Arabic special folders, wallpaper, and the user desktop profile.
 ISOX_TARGET_HOME="$BUILD_DIR/config/includes.chroot/etc/skel" "$PROJECT_DIR/scripts/apply-windows-look.sh"
@@ -473,6 +514,9 @@ if command -v volumeicon >/dev/null 2>&1; then
 fi
 if command -v xfce4-power-manager >/dev/null 2>&1; then
   xfce4-power-manager >/tmp/isox-power.log 2>&1 &
+fi
+if command -v picom >/dev/null 2>&1; then
+  picom --config /etc/xdg/picom/isox.conf --daemon >/tmp/isox-picom.log 2>&1 &
 fi
 if command -v lxpolkit >/dev/null 2>&1; then
   lxpolkit >/tmp/isox-polkit.log 2>&1 &

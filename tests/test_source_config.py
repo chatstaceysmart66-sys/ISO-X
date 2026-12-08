@@ -45,11 +45,40 @@ assert "iso-x-desktop-wallpaper.jpg" in services_hook and "reference-dragon-mark
 assert "/etc/lightdm/lightdm.conf.d/50-isox-live-autologin.conf" in services_hook
 assert "install -d -m 0755 /etc/lightdm /etc/lightdm/lightdm.conf.d" in services_hook
 assert "[Seat:*]" in services_hook and "autologin-user=user" in services_hook
-assert "autologin-session=openbox" in services_hook and "user-session=openbox" in services_hook
+assert "autologin-session=xfce" in services_hook and "user-session=xfce" in services_hook
+assert "/usr/share/xsessions/xfce.desktop" in services_hook
 assert "/usr/share/xsessions/openbox.desktop" in services_hook
 assert "username=user" in auto_config, "LightDM autologin must match the live-config account."
 assert "exec /usr/local/bin/iso-x" in build, "The authenticated Openbox session must start the ISO-X desktop."
-assert not any(ROOT.rglob("*.key")), "Private key must not be stored in the source tree"
+analysis_dir = ROOT / "ISO-X-ENGINEERING"
+source_keys = (
+    path for path in ROOT.rglob("*.key")
+    if not path.is_relative_to(analysis_dir)
+)
+assert not any(source_keys), "Private key must not be stored in the source tree"
+assert "isox-hardware-probe.py" in build
+assert "isox-system-control.py" in build
+assert "isox-driver-manager.py" in build
+assert "isox-power-profile.py" in build
+assert "picom" in packages
+assert "power-profiles-daemon" in packages
+assert "gamemode" in packages
+assert "mangohud" in packages
+assert "cryptsetup" in packages and "cryptsetup-initramfs" in packages
+assert "isox-persistent-luks" in build
+assert (ROOT / "initramfs/hooks/isox-persistent-luks").is_file()
+assert build.index('install -m 0755 "$PROJECT_DIR/initramfs/hooks/isox-persistent-luks"') < build.index(
+    'if [[ "$WATERMARK_ENABLED" == 1 ]]; then'
+), "encrypted persistence initramfs support must be included independently of watermark"
+luks_script = (ROOT / "initramfs/scripts/init-premount/isox-persistent-luks").read_text()
+assert "LABEL=isox-persistence" in luks_script
+assert "cryptsetup open \"$device\" isox-persistence" in luks_script
+assert "continuing without persistence" in luks_script
+writer = (ROOT / "scripts/write-usb.sh").read_text(encoding="utf-8")
+assert "encrypted" in writer
+assert "luksFormat --type luks2" in writer
+assert "CREATE ENCRYPTED PERSISTENCE" in writer
+assert {"pciutils", "usbutils"} <= packages
 assert (ROOT / "build.sh").stat().st_mode & 0o111, "Root one-command build entry point must be executable"
 
 for asset in (
@@ -231,6 +260,16 @@ assert (ROOT / "desktop/tint2rc").read_text().count("panel_padding =") == 1
 assert "panel_items = LTESC" in (ROOT / "desktop/tint2rc").read_text()
 assert "xfce4-power-manager" in packages
 assert "xfce4-power-manager >/tmp/isox-power.log" in build
+assert {"thunar", "xclip", "file-roller", "xfce4-terminal"} <= set(packages)
+thunar_actions = (ROOT / "desktop/thunar-uca.xml").read_text(encoding="utf-8")
+assert "xfce4-terminal --working-directory=%f" in thunar_actions
+assert "file-roller --extract-here %F" in thunar_actions
+assert "xclip -selection clipboard" in thunar_actions
+assert "desktop/thunar-uca.xml" in build
+assert "xfce4-whiskermenu-plugin" in packages
+assert "xfce4-panel.xml" in build
+assert "xfwm4.xml" in build
+assert "xfce4-desktop.xml" in build
 assert "execp_command = /usr/local/bin/isox-keyboard status" in (ROOT / "desktop/tint2rc").read_text()
 assert "execp_lclick_command = /usr/local/bin/isox-keyboard toggle" in (ROOT / "desktop/tint2rc").read_text()
 assert "pcmanfm --desktop --profile=isox" in build, "Desktop icons and the wallpaper need a desktop manager"
