@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=ISO-X Driver Manager
+Name[ar]=إدارة تعريفات ISO-X
+Comment=Detect supported hardware and install Debian driver packages
+Comment[ar]=اكتشاف الأجهزة المدعومة وتثبيت حزم تعريفات Debian
+Exec=/usr/bin/python3 /usr/share/iso-x/isox_driver_manager.py
+Icon=preferences-system
+Terminal=false
+Categories=Settings;HardwareSettings;
+StartupNotify=true

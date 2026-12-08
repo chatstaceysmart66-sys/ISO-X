@@ -233,6 +233,21 @@ def test_cinematic_is_optional_and_does_not_replace_the_welcome_ui():
     assert "المتابعة إلى الجلسة الآمنة" not in scene
 
 
+def test_driver_manager_is_packaged_and_exposed_from_welcome():
+    welcome = (ROOT / "app/isox_welcome.py").read_text(encoding="utf-8")
+    manager = (ROOT / "app/isox_driver_manager.py").read_text(encoding="utf-8")
+    desktop = (ROOT / "desktop/isox-drivers.desktop").read_text(encoding="utf-8")
+    build = (ROOT / "scripts/build-iso.sh").read_text(encoding="utf-8")
+    assert '"drivers"' in welcome and "isox_driver_manager.py" in welcome
+    assert "install -m 0644 \"$PROJECT_DIR/app/isox_driver_manager.py\"" in build
+    assert "isox-drivers.desktop" in build
+    assert "isox-driver-manager" in manager and "Gtk.CheckButton" in manager
+    assert "Exec=/usr/bin/python3 /usr/share/iso-x/isox_driver_manager.py" in desktop
+    assert "nvidia-driver" not in manager, "The UI must delegate package policy to the Debian-only backend."
+    assert "OnlyShowIn=XFCE;" in build and "Exec=/usr/local/bin/iso-x" in build
+    assert "user-dirs-update-gtk.desktop" in build and "Hidden=true" in build
+
+
 def test_ibus_has_one_openbox_autostart_entry():
     build = (ROOT / "scripts/build-iso.sh").read_text(encoding="utf-8")
     assert build.count("ibus-daemon -drx") == 1

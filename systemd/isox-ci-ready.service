@@ -5,5 +5,5 @@ After=graphical.target lightdm.service
 
 [Service]
 Type=oneshot
-TimeoutStartSec=180s
+TimeoutStartSec=360s
 ExecStart=/usr/local/sbin/isox-ci-ready

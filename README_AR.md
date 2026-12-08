@@ -23,6 +23,7 @@
 - `scripts/isox-zram-setup` + `systemd/isox-zram.service` — إعداد ZRAM بحجم 50% من RAM باستخدام zstd وswappiness=10.
 - `scripts/apply-windows-look.sh` — الثيم والخلفية والأيقونات والمجلدات العربية.
 - `scripts/toggle-airplane.sh` — تبديل rfkill إن كان العتاد/المحاكي يوفّر أجهزة rfkill؛ لا يدّعي النجاح إذا لم توجد.
+- `app/isox_driver_manager.py` و`scripts/isox-driver-manager.py` — واجهة إدارة تعرض حزم الأجهزة الموصى بها وتتيح تثبيتها من APT عبر Polkit؛ تشغيل التعريف الفعلي يحتاج اختباراً على العتاد المناسب.
 - `scripts/isox-preload.py` — cache warmup محلي اختياري، مُعطل افتراضيًا ولا يشغل التطبيقات.
 - `scripts/collect-performance.sh` — يجمع قياسات من الجهاز الجاري.
 - `scripts/record-demo.sh` — تسجيل شاشة مضيف يعرض VM باستخدام ffmpeg.

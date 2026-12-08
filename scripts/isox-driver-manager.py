@@ -6,6 +6,7 @@ import argparse
 import re
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 
@@ -26,6 +27,7 @@ ALLOWED_PACKAGES = {
     "intel-media-va-driver",
     "intel-media-va-driver-non-free",
     "mesa-vulkan-drivers",
+    "nvidia-driver",
 }
 
 
@@ -36,9 +38,12 @@ def run(argv: list[str], timeout: int = 30) -> subprocess.CompletedProcess[str]:
 def pci_text() -> str:
     lspci = shutil.which("lspci")
     if not lspci:
-        return ""
+        raise RuntimeError("PCI hardware detection requires pciutils (lspci).")
     result = run([lspci, "-mm", "-k"])
-    return result.stdout if result.returncode == 0 else ""
+    if result.returncode != 0:
+        details = (result.stderr or result.stdout or "no diagnostic output").strip()
+        raise RuntimeError(f"PCI hardware detection failed: {details}")
+    return result.stdout
 
 
 def cpu_vendor() -> str:
@@ -70,7 +75,7 @@ def recommendations() -> list[str]:
     if "amd" in pci or "ati technologies" in pci:
         found.update({"firmware-linux", "firmware-amd-graphics", "mesa-vulkan-drivers"})
     if "nvidia" in pci:
-        found.update({"firmware-linux", "firmware-misc-nonfree"})
+        found.update({"firmware-linux", "firmware-misc-nonfree", "nvidia-driver"})
     if "network controller" in pci:
         if "intel" in pci:
             found.add("firmware-iwlwifi")
@@ -129,7 +134,11 @@ def main() -> int:
     install.add_argument("packages", nargs="+")
     args = parser.parse_args()
     if args.command == "status":
-        packages = recommendations()
+        try:
+            packages = recommendations()
+        except RuntimeError as error:
+            print(error, file=sys.stderr)
+            return 1
         for record in package_status(packages):
             print(f"{record['package']}: {record['status']}" + (f" {record.get('version','')}" if record.get("version") else ""))
         return 0

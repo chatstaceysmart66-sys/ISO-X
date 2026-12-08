@@ -452,6 +452,66 @@ def exercise_click_to_focus_content() -> None:
                         process.wait(timeout=5)
 
 
+def exercise_driver_manager() -> None:
+    import gi
+    gi.require_version("Gtk", "3.0")
+    from gi.repository import GLib, Gtk
+    import isox_driver_manager
+
+    calls = []
+    status_calls = 0
+
+    def backend(argv, **_kwargs):
+        nonlocal status_calls
+        calls.append(argv)
+        if argv[1] == "status":
+            status_calls += 1
+            return subprocess.CompletedProcess(
+                argv,
+                0,
+                stdout="nvidia-driver: available\nfirmware-iwlwifi: installed 20260110-1\n",
+                stderr="",
+            )
+        return subprocess.CompletedProcess(argv, 0, stdout="APT installed selected packages\n", stderr="")
+
+    window = isox_driver_manager.DriverManagerWindow(backend="/test/isox-driver-manager", runner=backend)
+    state = {"clicked": False, "deadline": time.monotonic() + 10}
+    failures = []
+
+    def accept_dialogs() -> bool:
+        for top in Gtk.Window.list_toplevels():
+            if isinstance(top, Gtk.MessageDialog):
+                top.response(Gtk.ResponseType.OK)
+        return GLib.SOURCE_CONTINUE
+
+    def poll() -> bool:
+        if time.monotonic() >= state["deadline"]:
+            failures.append("driver-manager GUI timed out")
+            Gtk.main_quit()
+            return GLib.SOURCE_REMOVE
+        if not state["clicked"] and "nvidia-driver" in window.rows:
+            assert window.rows["nvidia-driver"][0].get_sensitive()
+            assert not window.rows["firmware-iwlwifi"][0].get_sensitive()
+            window.rows["nvidia-driver"][0].set_active(True)
+            GLib.timeout_add(20, accept_dialogs)
+            window.install_button.clicked()
+            state["clicked"] = True
+        if state["clicked"] and status_calls >= 2 and not window.busy:
+            Gtk.main_quit()
+            return GLib.SOURCE_REMOVE
+        return GLib.SOURCE_CONTINUE
+
+    GLib.timeout_add(20, poll)
+    Gtk.main()
+    window.destroy()
+    assert not failures, failures
+    assert calls == [
+        ["/test/isox-driver-manager", "status"],
+        ["/test/isox-driver-manager", "install", "nvidia-driver"],
+        ["/test/isox-driver-manager", "status"],
+    ], calls
+
+
 def exercise_close_while_modal_dialog_is_open() -> None:
     process, home, window_id = launch_window()
     run(["xdotool", "windowactivate", "--sync", window_id])
@@ -954,6 +1014,7 @@ def main() -> int:
         exercise_keyboard_layouts()
         exercise_gtk_text_input()
         exercise_application_launcher()
+        exercise_driver_manager()
         exercise_click_to_focus_content()
         exercise_alt_tab_focus_routing()
         exercise_terminal_text_input()

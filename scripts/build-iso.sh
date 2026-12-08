@@ -197,6 +197,7 @@ fi
 
 install -m 0644 "$PROJECT_DIR/app/iso_x_gtk.py" config/includes.chroot/usr/share/iso-x/iso_x_gtk.py
 install -m 0644 "$PROJECT_DIR/app/isox_appcenter.py" config/includes.chroot/usr/share/iso-x/isox_appcenter.py
+install -m 0644 "$PROJECT_DIR/app/isox_driver_manager.py" config/includes.chroot/usr/share/iso-x/isox_driver_manager.py
 install -m 0644 "$PROJECT_DIR/app/isox_store_backend.py" config/includes.chroot/usr/share/iso-x/isox_store_backend.py
 install -m 0644 "$PROJECT_DIR/app/isox_launcher.py" config/includes.chroot/usr/share/iso-x/isox_launcher.py
 install -m 0644 "$PROJECT_DIR/app/isox_keyboard.py" config/includes.chroot/usr/share/iso-x/isox_keyboard.py
@@ -382,6 +383,23 @@ KEYBOARD_LAUNCH
 chmod 0755 config/includes.chroot/usr/local/bin/isox-keyboard
 install -m 0644 "$PROJECT_DIR/desktop/isox-welcome.desktop" config/includes.chroot/usr/share/applications/isox-welcome.desktop
 install -m 0644 "$PROJECT_DIR/desktop/isox-store.desktop" config/includes.chroot/usr/share/applications/isox-store.desktop
+install -m 0644 "$PROJECT_DIR/desktop/isox-drivers.desktop" config/includes.chroot/usr/share/applications/isox-drivers.desktop
+cat > config/includes.chroot/etc/xdg/autostart/isox-shell.desktop <<'ISOX_AUTOSTART'
+[Desktop Entry]
+Type=Application
+Name=ISO-X Desktop Shell
+Exec=/usr/local/bin/iso-x
+OnlyShowIn=XFCE;
+NoDisplay=true
+Terminal=false
+X-GNOME-Autostart-enabled=true
+ISOX_AUTOSTART
+cat > config/includes.chroot/etc/xdg/autostart/user-dirs-update-gtk.desktop <<'USER_DIRS_AUTOSTART'
+[Desktop Entry]
+Type=Application
+Name=ISO-X User Directories
+Hidden=true
+USER_DIRS_AUTOSTART
 cat > config/includes.chroot/usr/local/bin/isox-apps <<'APP_LAUNCHER'
 #!/bin/sh
 exec /usr/bin/python3 /usr/share/iso-x/isox_launcher.py "$@"

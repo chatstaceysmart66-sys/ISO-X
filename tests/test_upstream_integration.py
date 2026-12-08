@@ -21,9 +21,9 @@ ast.parse(source)
 for node in ast.walk(ast.parse(source)):
     if isinstance(node, ast.Call):
         assert not any(k.arg == "shell" and isinstance(k.value, ast.Constant) and k.value.value is True for k in node.keywords), "shell=True is forbidden"
-for action in ("browser", "files", "applications", "settings", "network", "installer", "monitor", "terminal"):
+for action in ("browser", "files", "applications", "settings", "drivers", "network", "installer", "monitor", "terminal"):
     assert f'"{action}"' in source, f"missing welcome action: {action}"
-for required in ("THIRD_PARTY_NOTICES.md", "isox_welcome.py", "isox-welcome.desktop", "usr/share/doc/iso-x"):
+for required in ("THIRD_PARTY_NOTICES.md", "isox_welcome.py", "isox_driver_manager.py", "isox-drivers.desktop", "isox-welcome.desktop", "usr/share/doc/iso-x"):
     assert required in build, f"build does not install integration file: {required}"
 assert "Super+W" in readme
 assert "Windows Update" in notices and "Windows Defender" in notices

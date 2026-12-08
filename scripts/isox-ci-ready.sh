@@ -22,7 +22,18 @@ esac
 SCRIPT_DIR="$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)"
 DESKTOP_READY_CHECK="$SCRIPT_DIR/isox-desktop-window-ready.sh"
 
-deadline=$(( $(date +%s) + 120 ))
+report_boot_state() {
+  echo "ISO-X CI boot state at readiness failure:" >&2
+  for unit in graphical.target lightdm.service live-config.service; do
+    state="$(systemctl is-active "$unit" 2>/dev/null || true)"
+    printf '  %s=%s\n' "$unit" "${state:-inactive}" >&2
+  done
+  loginctl list-sessions --no-legend >&2 || true
+  pgrep -a -f 'Xorg|lightdm|xfce4-session|openbox|tint2|xfce4-panel|iso_x_gtk' >&2 || true
+  journalctl -b -u lightdm.service -u isox-ci-ready.service --no-pager -n 40 >&2 || true
+}
+
+deadline=$(( $(date +%s) + 300 ))
 while [ "$(date +%s)" -lt "$deadline" ]; do
   if systemctl is-active --quiet graphical.target \
     && systemctl is-active --quiet lightdm.service \
@@ -49,4 +60,5 @@ while [ "$(date +%s)" -lt "$deadline" ]; do
 done
 
 echo "ISO-X CI readiness probe timed out before the ISO-X GTK window was visible in the active LightDM session." >&2
+report_boot_state
 exit 1

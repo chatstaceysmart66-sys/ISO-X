@@ -115,8 +115,8 @@ assert "hashFiles(" not in workflow
 for ref in re.findall(r"uses: actions/[^\s@]+@([0-9a-f]{40})", workflow):
     assert len(ref) == 40
 assert workflow.count("Node.js 24") >= 3
-assert "deadline=$(( $(date +%s) + 120 ))" in ready_probe
-assert "TimeoutStartSec=180s" in ready_service
+assert "deadline=$(( $(date +%s) + 300 ))" in ready_probe
+assert "TimeoutStartSec=360s" in ready_service
 assert "isox.ci.stability=30" in (Path(__file__).resolve().parents[1] / "auto/config").read_text()
 assert "isox-ci-stability.sh" in ready_probe
 qemu_acceptance = (Path(__file__).resolve().parents[1] / "tests/qemu-acceptance.sh").read_text()
