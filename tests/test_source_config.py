@@ -96,6 +96,11 @@ for asset in (
     "desktop/youtube.desktop",
     "desktop/chatgpt.desktop",
     "app/isox_launcher.py",
+    "app/isox_network.py",
+    "app/isox_wifi_panel.py",
+    "desktop/isox-wifi.desktop",
+    "desktop/isox-wifi-autostart.desktop",
+    "desktop/nm-applet-disable.desktop",
     "scripts/install-build-deps.sh", "scripts/isox-run.py", "scripts/isox-speedtest",
     "scripts/extract-reference-assets.py", "scripts/verify-reference-assets.py",
     "design/reference/iso-x-reference.html",
@@ -287,8 +292,10 @@ assert 'isox-keyboard restore' in build
 assert "alt_shift_toggle_bidir" in (ROOT / "app/isox_keyboard.py").read_text(encoding="utf-8")
 assert "Alt الأيسر + Shift الأيسر" in (ROOT / "docs/SHORTCUTS_AR.md").read_text(encoding="utf-8")
 assert 'XKBLAYOUT="ara,us"' in build and 'XKBOPTIONS="grp:alt_shift_toggle_bidir"' in build
-assert "nm-applet >/tmp/isox-nm-applet.log" in build
-assert "nm-applet --indicator" not in build, "tint2 uses the XEmbed system tray"
+assert "isox-wifi-panel >/tmp/isox-wifi-panel.log" in build
+assert "nm-applet >/tmp/isox-nm-applet.log" not in build
+assert "desktop/nm-applet-disable.desktop" in build
+assert "desktop/isox-wifi-autostart.desktop" in build
 gtk_app = (ROOT / "app/iso_x_gtk.py").read_text(encoding="utf-8")
 assert gtk_app.count("set_direction(Gtk.TextDirection.LTR)") >= 5
 assert "threading.Thread(\n            target=self._collect_stats_worker" in gtk_app

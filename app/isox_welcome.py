@@ -26,7 +26,7 @@ ACTIONS = {
     "applications": (["/usr/bin/python3", "/usr/share/iso-x/isox_appcenter.py"],),
     "settings": (["xfce4-settings-manager"],),
     "drivers": (["/usr/bin/python3", "/usr/share/iso-x/isox_driver_manager.py"],),
-    "network": (["nm-connection-editor"],),
+    "network": (["/usr/local/bin/isox-wifi-panel"],),
     "installer": (["debian-installer-launcher"],),
     "monitor": (["xfce4-taskmanager"],),
     "terminal": (["xfce4-terminal"],),

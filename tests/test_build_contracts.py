@@ -150,7 +150,7 @@ def test_openbox_network_bluetooth_and_audio_shortcuts_use_packaged_controls():
         if command is not None and command.text:
             bindings[keybind.attrib["key"]] = command.text
 
-    assert bindings["W-n"] == "nm-connection-editor"
+    assert bindings["W-n"] == "/usr/local/bin/isox-wifi-panel"
     assert bindings["W-b"] == "blueman-manager"
     assert bindings["XF86AudioRaiseVolume"] == (
         "/usr/local/bin/isox-system-control audio up"
@@ -166,6 +166,53 @@ def test_openbox_network_bluetooth_and_audio_shortcuts_use_packaged_controls():
         'isox-system-control.py" config/includes.chroot/usr/local/bin/isox-system-control'
         in build
     )
+
+
+def test_isox_wifi_panel_is_staged_and_replaces_the_duplicate_applet():
+    backend = (ROOT / "app/isox_network.py").read_text(encoding="utf-8")
+    panel = (ROOT / "app/isox_wifi_panel.py").read_text(encoding="utf-8")
+    shell = (ROOT / "app/iso_x_gtk.py").read_text(encoding="utf-8")
+    openbox_autostart = (ROOT / "scripts/build-iso.sh").read_text(encoding="utf-8")
+    xfce_panel = ET.parse(ROOT / "desktop/xfce4-panel.xml").getroot()
+    packages = {
+        line.strip()
+        for line in (ROOT / "config/package-lists/iso-x.list.chroot").read_text().splitlines()
+        if line.strip() and not line.lstrip().startswith("#")
+    }
+
+    assert {
+        "network-manager", "network-manager-gnome", "python3-gi",
+        "gir1.2-gtk-3.0", "adwaita-icon-theme",
+    } <= packages
+    for source, destination in (
+        ("app/isox_network.py", "usr/share/iso-x/isox_network.py"),
+        ("app/isox_wifi_panel.py", "usr/share/iso-x/isox_wifi_panel.py"),
+        ("desktop/isox-wifi.desktop", "usr/share/applications/isox-wifi.desktop"),
+        ("desktop/isox-wifi-autostart.desktop", "etc/xdg/autostart/isox-wifi-panel.desktop"),
+        ("desktop/nm-applet-disable.desktop", "etc/xdg/autostart/nm-applet.desktop"),
+    ):
+        assert f'"$PROJECT_DIR/{source}"' in openbox_autostart
+        assert destination in openbox_autostart
+    assert "isox-wifi-panel >/tmp/isox-wifi-panel.log" in openbox_autostart
+    assert "nm-applet >/tmp/isox-nm-applet.log" not in openbox_autostart
+    assert "systray" in (ROOT / "desktop/tint2rc").read_text(encoding="utf-8")
+    assert any(
+        prop.attrib.get("value") == "systray"
+        for prop in xfce_panel.findall(".//property[@name='plugin-5']")
+    )
+    autostart = (ROOT / "desktop/isox-wifi-autostart.desktop").read_text(encoding="utf-8")
+    disabled_applet = (ROOT / "desktop/nm-applet-disable.desktop").read_text(encoding="utf-8")
+    assert "OnlyShowIn=XFCE;" in autostart and "Exec=/usr/local/bin/isox-wifi-panel" in autostart
+    assert "Hidden=true" in disabled_applet
+    assert "connection.permissions" in backend
+    assert "connection.autoconnect" in backend
+    assert "802-11-wireless-security.psk-flags" in backend
+    assert "--show-secrets" in backend
+    assert "Gtk.StatusIcon.new_from_icon_name" in panel
+    assert "network-wireless-signal-excellent-symbolic" in panel
+    assert "nm-connection-editor" in panel
+    assert '["/usr/local/bin/isox-wifi-panel"]' in shell
+    assert "network-manager-gnome" in packages
 
 
 def test_firefox_defaults_hook_applies_after_existing_packaged_prefs():

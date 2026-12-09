@@ -570,7 +570,7 @@ class ISOXGtk(Gtk.Window):
         title = Gtk.Label(label="ISO-Control · الإعدادات", xalign=0); title.get_style_context().add_class("iso-title"); page.pack_start(title, False, False, 0)
         info = Gtk.Label(label="النظام الأساسي: Debian Linux\nواجهة ISO-X: GTK3 + Openbox\nالمتصفحات: Firefox ESR وNetSurf\nالتحليلات البعيدة: معطلة\nاسم المطور المعروض: عبدالله لازم", xalign=0); info.set_line_wrap(True); page.pack_start(info, False, False, 0)
         network = Gtk.Button(label="إعدادات الشبكة")
-        network.connect("clicked", lambda *_: self.launch_app("network", ["nm-connection-editor"]))
+        network.connect("clicked", lambda *_: self.launch_app("network", ["/usr/local/bin/isox-wifi-panel"]))
         page.pack_start(network, False, False, 0)
         btn = Gtk.Button(label="تبديل وضع الأداء الأقصى"); btn.connect("clicked", self.toggle_performance); page.pack_start(btn, False, False, 0)
         preload = Gtk.CheckButton(label="السماح بالتحميل المسبق الذكي (محلي فقط، اختياري)")

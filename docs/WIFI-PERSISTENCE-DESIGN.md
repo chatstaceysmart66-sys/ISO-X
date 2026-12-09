@@ -7,9 +7,14 @@
   `/etc/NetworkManager/system-connections` as a root-owned directory with mode
   `0700`. NetworkManager keyfiles are therefore the intended system profile
   format; individual keyfile permissions must still be verified on a booted ISO.
-- `nm-applet` and `nm-connection-editor` provide the current desktop network UI.
-  The system-control helper also uses `nmcli --ask` and reads a supplied Wi-Fi
-  password from stdin rather than putting it in the command arguments.
+- `app/isox_wifi_panel.py` is the XFCE/Openbox tray UI and uses the Debian
+  NetworkManager CLI through `app/isox_network.py`; `nm-connection-editor`
+  remains available for advanced profile editing. The stock `nm-applet`
+  autostart is masked to avoid showing two competing network icons.
+- New profiles are created with empty `connection.permissions`, autoconnect
+  enabled, and system-owned PSK flags (`0`). The supplied password is sent to
+  `nmcli --ask` over stdin, never in the command arguments. The helper verifies
+  the profile flags and that NetworkManager can retrieve the saved secret.
 - The USB writer can create an ext4 partition labelled `persistence` containing
   `persistence.conf` with `/ union`. BIOS and UEFI persistence boot entries add
   the `persistence` live-boot parameter. Successful use of that entry should
@@ -20,10 +25,11 @@
 
 ## Important limits not yet accepted
 
-- The desktop's current connection workflow delegates to NetworkManager's UI.
-  ISO-X does not yet verify, after saving a profile, that its keyfile is
-  system-wide, has autoconnect enabled, stores the secret (rather than using an
-  agent-only secret flag), and resides on the mounted persistence overlay.
+- The new profile creation path verifies system-wide permissions, autoconnect,
+  system-owned PSK flags, and secret availability through NetworkManager. It
+  does not inspect the root-only keyfile path directly from the user session;
+  final file ownership and placement on a persistence overlay still require
+  booted-image acceptance.
 - The `saved-wifi` helper reports profiles known to NetworkManager; it does not
   prove that a profile survives shutdown or is stored on the USB persistence
   filesystem. There is no verified UI warning for a Live session without

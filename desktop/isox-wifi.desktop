@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=ISO-X Network Panel
+Name[ar]=لوحة شبكة ISO-X
+Comment=Manage Wi-Fi and NetworkManager connections
+Comment[ar]=إدارة Wi-Fi واتصالات NetworkManager
+Exec=/usr/local/bin/isox-wifi-panel
+Icon=network-wireless
+Terminal=false
+Categories=Network;

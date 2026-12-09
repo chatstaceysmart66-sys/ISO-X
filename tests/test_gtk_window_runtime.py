@@ -1046,10 +1046,7 @@ def exercise_application_launcher() -> None:
                     f"window={(x, y, width, height)}; stderr={stderr}"
                 ) from error
             _wait_for_text(hide_count, "1")
-            window_id = run(
-                ["xdotool", "search", "--sync", "--onlyvisible", "--name", "ISO-X Applications"],
-                timeout=10,
-            ).splitlines()[0]
+            window_id = _wait_for_window(process, "ISO-X Applications")
             x, y, width, height = screen_geometry(window_id)
             assert not (x <= 2 < x + width and y <= 2 < y + height), (
                 "launcher window placement overlaps the desktop click-away target"
@@ -1057,10 +1054,7 @@ def exercise_application_launcher() -> None:
             run(["xdotool", "windowactivate", "--sync", window_id])
             run(["xdotool", "key", "Escape"])
             _wait_for_text(hide_count, "2")
-            window_id = run(
-                ["xdotool", "search", "--sync", "--onlyvisible", "--name", "ISO-X Applications"],
-                timeout=10,
-            ).splitlines()[0]
+            window_id = _wait_for_window(process, "ISO-X Applications")
             run(["xdotool", "windowactivate", "--sync", window_id])
             run(["xdotool", "mousemove", "2", "2", "click", "1"])
             try:
@@ -1082,6 +1076,100 @@ def exercise_application_launcher() -> None:
             if process.poll() is None:
                 process.terminate()
                 process.wait(timeout=5)
+
+
+def exercise_wifi_panel() -> None:
+    import isox_wifi_panel
+    from isox_network import AccessPoint
+    from gi.repository import Gtk
+
+    class FakeNetworkManager:
+        def __init__(self):
+            self.connections = []
+
+        def status(self):
+            return {
+                "wifi_enabled": True,
+                "devices": [{
+                    "device": "wlan0",
+                    "type": "wifi",
+                    "state": "connected",
+                    "connection": "Home Wi-Fi",
+                }],
+            }
+
+        def scan(self):
+            return [
+                AccessPoint("Home Wi-Fi", "WPA2", 91, True),
+                AccessPoint("Open Guest", "--", 72, False),
+            ]
+
+        def saved_profiles(self):
+            return []
+
+        def connect(self, ssid, *, security, password, hidden):
+            self.connections.append((ssid, security, password, hidden))
+            return f"Connected to {ssid}"
+
+    manager = FakeNetworkManager()
+    panel = isox_wifi_panel.WifiPanel(manager)
+    messages = []
+    panel._show_message = lambda *args: messages.append(args)
+    try:
+        assert panel.icon.get_property("visible"), "Wi-Fi tray icon must be marked visible"
+        panel.icon.emit("activate")
+        assert panel.window.get_visible(), "Activating the tray icon must open the panel"
+
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline and not panel.network_list.get_children():
+            while Gtk.events_pending():
+                Gtk.main_iteration_do(False)
+            time.sleep(0.01)
+        rows = panel.network_list.get_children()
+        assert rows, "Scanning should populate the Wi-Fi network list"
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline and "الإشارة 91%" not in panel.status_label.get_text():
+            while Gtk.events_pending():
+                Gtk.main_iteration_do(False)
+            time.sleep(0.01)
+        assert "الإشارة 91%" in panel.status_label.get_text()
+        connect_button = next(
+            row.get_child().get_children()[0]
+            for row in rows
+            if row.get_child().get_children()[0].get_label().startswith("Open Guest")
+        )
+        assert connect_button.get_label().startswith("Open Guest")
+        connect_button.clicked()
+
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline and not messages:
+            while Gtk.events_pending():
+                Gtk.main_iteration_do(False)
+            time.sleep(0.01)
+        assert manager.connections == [("Open Guest", "auto", None, False)]
+        assert messages and messages[-1][1] == "تم الاتصال"
+
+        original_run = isox_wifi_panel.subprocess.run
+        airplane_calls = []
+
+        def fake_airplane(argv, **kwargs):
+            airplane_calls.append(argv)
+            return subprocess.CompletedProcess(argv, 0, "Airplane mode toggled\n", "")
+
+        isox_wifi_panel.subprocess.run = fake_airplane
+        try:
+            panel.airplane_button.clicked()
+            deadline = time.monotonic() + 5
+            while time.monotonic() < deadline and not panel.airplane_button.get_sensitive():
+                while Gtk.events_pending():
+                    Gtk.main_iteration_do(False)
+                time.sleep(0.01)
+            assert airplane_calls == [["/usr/local/bin/isox-toggle-airplane"]]
+            assert panel.airplane_button.get_sensitive()
+        finally:
+            isox_wifi_panel.subprocess.run = original_run
+    finally:
+        panel.window.destroy()
 
 
 def run_case(case: str) -> None:
@@ -1111,6 +1199,7 @@ def run_case(case: str) -> None:
             "keyboard-layouts": exercise_keyboard_layouts,
             "gtk-text-input": exercise_gtk_text_input,
             "application-launcher": exercise_application_launcher,
+            "wifi-panel": exercise_wifi_panel,
             "driver-manager": exercise_driver_manager,
             "click-to-focus": exercise_click_to_focus_content,
             "alt-tab-focus": exercise_alt_tab_focus_routing,
@@ -1134,6 +1223,7 @@ def main() -> int:
         "keyboard-layouts",
         "gtk-text-input",
         "application-launcher",
+        "wifi-panel",
         "driver-manager",
         "click-to-focus",
         "alt-tab-focus",

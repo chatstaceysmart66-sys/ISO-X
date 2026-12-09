@@ -201,6 +201,8 @@ install -m 0644 "$PROJECT_DIR/app/isox_driver_manager.py" config/includes.chroot
 install -m 0644 "$PROJECT_DIR/app/isox_store_backend.py" config/includes.chroot/usr/share/iso-x/isox_store_backend.py
 install -m 0644 "$PROJECT_DIR/app/isox_launcher.py" config/includes.chroot/usr/share/iso-x/isox_launcher.py
 install -m 0644 "$PROJECT_DIR/app/isox_keyboard.py" config/includes.chroot/usr/share/iso-x/isox_keyboard.py
+install -m 0644 "$PROJECT_DIR/app/isox_network.py" config/includes.chroot/usr/share/iso-x/isox_network.py
+install -m 0644 "$PROJECT_DIR/app/isox_wifi_panel.py" config/includes.chroot/usr/share/iso-x/isox_wifi_panel.py
 install -m 0644 "$PROJECT_DIR"/assets/sounds/*.wav config/includes.chroot/usr/share/iso-x/assets/sounds/
 ln -sfn /usr/lib/systemd/user/pipewire.socket \
   config/includes.chroot/etc/systemd/user/default.target.wants/pipewire.socket
@@ -229,6 +231,11 @@ install -m 0755 "$PROJECT_DIR/scripts/isox-hardware-probe.py" config/includes.ch
 install -m 0755 "$PROJECT_DIR/scripts/isox-driver-manager.py" config/includes.chroot/usr/local/bin/isox-driver-manager
 install -m 0755 "$PROJECT_DIR/scripts/isox-system-control.py" config/includes.chroot/usr/local/bin/isox-system-control
 install -m 0755 "$PROJECT_DIR/scripts/isox-power-profile.py" config/includes.chroot/usr/local/bin/isox-power-profile
+cat > config/includes.chroot/usr/local/bin/isox-wifi-panel <<'WIFI_PANEL'
+#!/bin/sh
+exec /usr/bin/python3 /usr/share/iso-x/isox_wifi_panel.py "$@"
+WIFI_PANEL
+chmod 0755 config/includes.chroot/usr/local/bin/isox-wifi-panel
 cat > config/includes.chroot/etc/xdg/picom/isox.conf <<'PICOM'
 backend = "glx";
 vsync = true;
@@ -385,6 +392,9 @@ chmod 0755 config/includes.chroot/usr/local/bin/isox-keyboard
 install -m 0644 "$PROJECT_DIR/desktop/isox-welcome.desktop" config/includes.chroot/usr/share/applications/isox-welcome.desktop
 install -m 0644 "$PROJECT_DIR/desktop/isox-store.desktop" config/includes.chroot/usr/share/applications/isox-store.desktop
 install -m 0644 "$PROJECT_DIR/desktop/isox-drivers.desktop" config/includes.chroot/usr/share/applications/isox-drivers.desktop
+install -m 0644 "$PROJECT_DIR/desktop/isox-wifi.desktop" config/includes.chroot/usr/share/applications/isox-wifi.desktop
+install -m 0644 "$PROJECT_DIR/desktop/isox-wifi-autostart.desktop" config/includes.chroot/etc/xdg/autostart/isox-wifi-panel.desktop
+install -m 0644 "$PROJECT_DIR/desktop/nm-applet-disable.desktop" config/includes.chroot/etc/xdg/autostart/nm-applet.desktop
 cat > config/includes.chroot/etc/xdg/autostart/isox-shell.desktop <<'ISOX_AUTOSTART'
 [Desktop Entry]
 Type=Application
@@ -519,8 +529,8 @@ fi
 if command -v tint2 >/dev/null 2>&1; then
   tint2 -c /etc/iso-x/tint2rc >/tmp/isox-tint2.log 2>&1 &
 fi
-if command -v nm-applet >/dev/null 2>&1; then
-  nm-applet >/tmp/isox-nm-applet.log 2>&1 &
+if command -v isox-wifi-panel >/dev/null 2>&1; then
+  isox-wifi-panel >/tmp/isox-wifi-panel.log 2>&1 &
 fi
 if command -v isox-keyboard >/dev/null 2>&1; then
   isox-keyboard restore >/tmp/isox-keyboard.log 2>&1 ||

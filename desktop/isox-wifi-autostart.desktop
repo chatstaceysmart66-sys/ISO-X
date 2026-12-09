@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=ISO-X Wi-Fi Panel
+Name[ar]=لوحة Wi-Fi في ISO-X
+Exec=/usr/local/bin/isox-wifi-panel
+OnlyShowIn=XFCE;
+NoDisplay=true
+Terminal=false
+X-GNOME-Autostart-enabled=true
