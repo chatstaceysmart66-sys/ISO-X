@@ -20,6 +20,11 @@
     <keybind key="W-a"><action name="Execute"><command>/usr/local/bin/isox-toggle-airplane</command></action></keybind>
     <keybind key="C-W-Escape"><action name="Execute"><command>xfce4-taskmanager</command></action></keybind>
     <keybind key="W-i"><action name="Execute"><command>xfce4-settings-manager</command></action></keybind>
+    <keybind key="W-n"><action name="Execute"><command>nm-connection-editor</command></action></keybind>
+    <keybind key="W-b"><action name="Execute"><command>blueman-manager</command></action></keybind>
+    <keybind key="XF86AudioRaiseVolume"><action name="Execute"><command>/usr/local/bin/isox-system-control audio up</command></action></keybind>
+    <keybind key="XF86AudioLowerVolume"><action name="Execute"><command>/usr/local/bin/isox-system-control audio down</command></action></keybind>
+    <keybind key="XF86AudioMute"><action name="Execute"><command>/usr/local/bin/isox-system-control audio mute</command></action></keybind>
     <keybind key="Print"><action name="Execute"><command>xfce4-screenshooter</command></action></keybind>
     <keybind key="W-Return"><action name="Execute"><command>xfce4-terminal</command></action></keybind>
     <keybind key="W-Left"><action name="Execute"><command>/usr/local/bin/isox-snap-window left</command></action></keybind>

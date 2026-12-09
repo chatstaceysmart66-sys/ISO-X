@@ -108,3 +108,23 @@ def test_lock_prefers_dm_tool(monkeypatch):
         result = module.lock_session()
     assert result.success
     assert run.call_args.args[0] == ["/usr/bin/dm-tool", "lock"]
+
+
+def test_audio_hotkey_actions_use_wireplumber_controls(monkeypatch):
+    module = load_module()
+    monkeypatch.setattr(
+        module.shutil,
+        "which",
+        lambda name: "/usr/bin/wpctl" if name == "wpctl" else None,
+    )
+    completed = module.subprocess.CompletedProcess([], 0, "", "")
+    with patch.object(module, "run", return_value=completed) as run:
+        for action in ("up", "down", "mute"):
+            result = module.audio_volume(action)
+            assert result.success
+
+    assert [call.args[0] for call in run.call_args_list] == [
+        ["/usr/bin/wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", "+5%"],
+        ["/usr/bin/wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", "-5%"],
+        ["/usr/bin/wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "toggle"],
+    ]

@@ -11,6 +11,7 @@ import shutil
 import sys
 import subprocess
 import tempfile
+import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 auto = (ROOT / "auto/config").read_text(encoding="utf-8")
@@ -138,6 +139,33 @@ def test_pipewire_user_session_and_saved_network_profiles_are_configured():
     for unit in ("pipewire.socket", "pipewire-pulse.socket", "wireplumber.service"):
         assert f"default.target.wants/{unit}" in build_script
     assert "install -d -o root -g root -m 0700 /etc/NetworkManager/system-connections" in hook
+
+
+def test_openbox_network_bluetooth_and_audio_shortcuts_use_packaged_controls():
+    root = ET.parse(ROOT / "desktop/openbox-rc.xml").getroot()
+    namespace = {"ob": "http://openbox.org/3.4/rc"}
+    bindings = {}
+    for keybind in root.findall(".//ob:keybind", namespace):
+        command = keybind.find("./ob:action[@name='Execute']/ob:command", namespace)
+        if command is not None and command.text:
+            bindings[keybind.attrib["key"]] = command.text
+
+    assert bindings["W-n"] == "nm-connection-editor"
+    assert bindings["W-b"] == "blueman-manager"
+    assert bindings["XF86AudioRaiseVolume"] == (
+        "/usr/local/bin/isox-system-control audio up"
+    )
+    assert bindings["XF86AudioLowerVolume"] == (
+        "/usr/local/bin/isox-system-control audio down"
+    )
+    assert bindings["XF86AudioMute"] == (
+        "/usr/local/bin/isox-system-control audio mute"
+    )
+    assert {"network-manager-gnome", "blueman"} <= packages
+    assert (
+        'isox-system-control.py" config/includes.chroot/usr/local/bin/isox-system-control'
+        in build
+    )
 
 
 def test_firefox_defaults_hook_applies_after_existing_packaged_prefs():

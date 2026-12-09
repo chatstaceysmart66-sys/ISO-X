@@ -106,6 +106,29 @@ This is a continuation note, not a completion or release claim.
 - CSV validation: **36 feature rows, 18 consistent columns**: 18 incomplete,
   16 unverified, 2 not present, 0 complete.
 
+## Openbox network and audio shortcuts
+
+- Added Openbox `Super+N` and `Super+B` bindings for NetworkManager's
+  connection editor and Blueman's device manager; both applications are
+  included in the ISO-X package list.
+- Added `XF86AudioRaiseVolume`, `XF86AudioLowerVolume` and `XF86AudioMute`
+  bindings to the already packaged `isox-system-control audio` commands.
+- Added focused tests that parse the Openbox XML, verify the called commands
+  are staged with their required packages, and exercise each WirePlumber
+  `wpctl` argument through the helper.
+- Focused system-control/build-contract tests: **32 passed**. Full pytest:
+  **88 passed, 6 subtests passed**. The 13-scenario GUI suite passed three
+  consecutive runs after this configuration change.
+- Xvfb on this host does not expose physical XF86 multimedia key events, so
+  the key-event dispatch itself is **not hardware-verified**. The XML mapping
+  and real helper command selection are tested; the physical-key path remains
+  in the hardware plan.
+- XFCE's independent custom-shortcut configuration and physical device
+  operation remain incomplete; these changes apply to Openbox.
+- The complete source-check runner passed again after these changes, including
+  pytest, USB persistence, mocked LUKS, writer validation, GUI, ShellCheck,
+  desktop-file, XML/SVG and workflow checks.
+
 ## Remaining high-priority work
 
 1. Add an end-to-end guest test that boots a persistence-enabled USB image,

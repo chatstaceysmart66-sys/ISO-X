@@ -20,9 +20,13 @@
 | `Super+L` | قفل الجلسة |
 | `Super+A` | تبديل وضع الطيران |
 | `Super+I` | فتح إعدادات سطح المكتب |
+| `Super+N` | فتح اتصالات NetworkManager |
+| `Super+B` | فتح مدير أجهزة Bluetooth |
 | `Super+Enter` | فتح الطرفية |
 | `Super+Left` / `Super+Right` | تثبيت النافذة يسارًا / يمينًا |
 | `Ctrl+Super+Escape` | فتح مدير المهام |
 | `Print` | فتح أداة لقطة الشاشة |
+| `XF86AudioRaiseVolume` / `XF86AudioLowerVolume` | رفع / خفض مستوى صوت المخرج الافتراضي عبر `wpctl` |
+| `XF86AudioMute` | كتم / إلغاء كتم مخرج الصوت الافتراضي عبر `wpctl` |
 
 تُفسّر الاختصارات أعلاه في Openbox؛ قد تختلف نتيجة اختصارات التطبيقات أو تتعارض معها بحسب البرنامج النشط.
