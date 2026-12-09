@@ -287,6 +287,16 @@ def test_ibus_has_one_openbox_autostart_entry():
         assert f'"$PROJECT_DIR/docs/{doc}"' in build
 
 
+def test_real_hardware_test_plan_is_included_in_the_image():
+    build = (ROOT / "scripts/build-iso.sh").read_text(encoding="utf-8")
+    plan = ROOT / "docs/REAL_HARDWARE_TEST_PLAN_AR.md"
+    assert plan.is_file()
+    assert (
+        '"$PROJECT_DIR/docs/REAL_HARDWARE_TEST_PLAN_AR.md" '
+        "config/includes.chroot/usr/share/doc/iso-x/REAL_HARDWARE_TEST_PLAN_AR.md"
+    ) in build
+
+
 def test_user_click_and_menu_contrast_settings_are_applied_and_built():
     build = (ROOT / "scripts/build-iso.sh").read_text(encoding="utf-8")
     look_script = ROOT / "scripts/apply-windows-look.sh"

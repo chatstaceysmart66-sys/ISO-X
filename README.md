@@ -29,7 +29,7 @@ Files and system settings, including saved NetworkManager connections, survive r
 - `kernel/`, `initramfs/`, `security/`, `scripts/`, `systemd/`: watermark module, initramfs integration, secure vault, build and system helpers.
 - `three-d-login/`: optional Bevy-based startup scene; it is not the login/authentication boundary.
 - `app/isox_driver_manager.py` and `scripts/isox-driver-manager.py`: hardware recommendations and optional Debian APT driver installation, with Polkit authorization; physical driver operation still requires hardware validation.
-- `tests/`, `evidence/`, `docs/`: static checks, recorded evidence, acceptance plan, real-hardware checklist and reports. Start with [the real hardware acceptance checklist](docs/HARDWARE_ACCEPTANCE_CHECKLIST_AR.md).
+- `tests/`, `evidence/`, `docs/`: static checks, recorded evidence, acceptance plan, real-hardware checklist and reports. Start with [the real hardware acceptance checklist](docs/HARDWARE_ACCEPTANCE_CHECKLIST_AR.md) and [the detailed USB/network/Bluetooth test plan](docs/REAL_HARDWARE_TEST_PLAN_AR.md).
 
 ## Reference feature coverage
 

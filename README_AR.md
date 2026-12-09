@@ -153,4 +153,4 @@ sudo ./scripts/collect-performance.sh
 
 ## قائمة اختبار الجهاز الحقيقي
 
-قبل اعتبار النظام جاهزًا، استخدم `docs/HARDWARE_ACCEPTANCE_CHECKLIST_AR.md` لتسجيل تجارب BIOS وUEFI والشبكة والصوت والطباعة والمتصفح والإطفاء وإعادة التشغيل وذاكرة 2GB. جميع هذه التجارب ما زالت غير مقبولة حتى يُسجَّل دليل فعلي. راجع `AUDIT.md` و`docs/UPSTREAM_INTEGRATION_AR.md` للحالة الحالية وحدود الدمج.
+قبل اعتبار النظام جاهزًا، استخدم `docs/HARDWARE_ACCEPTANCE_CHECKLIST_AR.md` و[خطة USB والشبكة والبلوتوث التفصيلية](docs/REAL_HARDWARE_TEST_PLAN_AR.md) لتسجيل التجارب. جميع تجارب العتاد تبقى غير مقبولة حتى يُسجَّل دليل فعلي. راجع `AUDIT.md` و`docs/UPSTREAM_INTEGRATION_AR.md` للحالة الحالية وحدود الدمج.

@@ -2,6 +2,33 @@
 
 This is a continuation note, not a completion or release claim.
 
+## Real-hardware plan delivery
+
+- Added `docs/REAL_HARDWARE_TEST_PLAN_AR.md` with guarded manual acceptance
+  steps for USB persistence/LUKS2, BIOS/UEFI, Wi-Fi secret/autoconnect checks,
+  reboot persistence, Bluetooth/audio, desktop shortcuts, settings, store,
+  installation, printing, and privacy-conscious failure logs.
+- The plan is installed into the target image under
+  `/usr/share/doc/iso-x/REAL_HARDWARE_TEST_PLAN_AR.md`; the English and Arabic
+  READMEs link to it. Its presence does not indicate that hardware tests ran.
+- Full project-venv pytest: **88 passed, 6 subtests passed**. USB persistence,
+  mocked LUKS2, and USB validation scripts passed. Changed build-script shell
+  syntax, ShellCheck (excluding the pre-existing host-dependent SC1091
+  `/etc/os-release` informational diagnostic), XML, desktop entries, and
+  `git diff --check` passed.
+- GTK/Xvfb acceptance passed **3 consecutive full runs**, each passing all 13
+  independent GUI cases. Two earlier attempts in this pass failed transiently
+  during text-input and launcher window discovery; the successful triple-run
+  and complete source-check runner provide fresh green evidence, but those
+  intermittent discovery failures remain a reliability risk worth monitoring.
+- The complete `scripts/run-source-checks.py` runner passed with the project
+  virtualenv and `ISOX_GTK_TEST_PYTHON=/usr/bin/python3`: pytest, smoke,
+  source/build contracts, USB persistence, mocked LUKS2, writer validation,
+  QEMU validation, GTK runtime, shell syntax/ShellCheck, desktop entries, XML,
+  and diff checks all passed. System Python alone cannot run pytest because
+  pytest is absent there.
+- No USB or block device was written, no ISO was built, and no push was made.
+
 ## Workspace at this checkpoint
 
 - Repository: `/workspaces/ISO-X`

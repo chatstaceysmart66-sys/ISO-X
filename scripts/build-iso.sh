@@ -220,6 +220,7 @@ install -m 0644 "$PROJECT_DIR/docs/REFERENCE_DESIGN_MAPPING_AR.md" config/includ
 install -m 0644 "$PROJECT_DIR/docs/UX_STANDARDS_AR.md" config/includes.chroot/usr/share/doc/iso-x/UX_STANDARDS_AR.md
 install -m 0644 "$PROJECT_DIR/docs/BUILD_AND_TEST_RESULTS_AR.md" config/includes.chroot/usr/share/doc/iso-x/BUILD_AND_TEST_RESULTS_AR.md
 install -m 0644 "$PROJECT_DIR/docs/HARDWARE_ACCEPTANCE_CHECKLIST_AR.md" config/includes.chroot/usr/share/doc/iso-x/HARDWARE_ACCEPTANCE_CHECKLIST_AR.md
+install -m 0644 "$PROJECT_DIR/docs/REAL_HARDWARE_TEST_PLAN_AR.md" config/includes.chroot/usr/share/doc/iso-x/REAL_HARDWARE_TEST_PLAN_AR.md
 install -m 0644 "$PROJECT_DIR/docs/SHORTCUTS_AR.md" config/includes.chroot/usr/share/doc/iso-x/SHORTCUTS_AR.md
 install -m 0644 "$PROJECT_DIR/docs/KNOWN_WARNINGS_AR.md" config/includes.chroot/usr/share/doc/iso-x/KNOWN_WARNINGS_AR.md
 install -m 0644 "$PROJECT_DIR/docs/UPSTREAM_REVIEW_AR.md" config/includes.chroot/usr/share/doc/iso-x/UPSTREAM_REVIEW_AR.md
