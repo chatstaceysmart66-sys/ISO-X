@@ -509,9 +509,9 @@ done
 cat > "config/includes.chroot/etc/skel/سطح المكتب/Network.desktop" <<'ICON_NETWORK'
 [Desktop Entry]
 Type=Application
-Name=Network Connections
-Name[ar]=اتصالات الشبكة
-Exec=nm-connection-editor
+Name=Network / Wi-Fi
+Name[ar]=الشبكة / Wi-Fi
+Exec=/usr/local/bin/isox-wifi-panel
 Icon=network-workgroup
 Terminal=false
 Categories=System;Network;

@@ -273,6 +273,8 @@ def test_launcher_uses_installed_desktop_entries_without_plain_letter_hotkeys():
     assert 'key="W"' not in openbox
     assert "isox-launcher.desktop" in tint2
     assert "isox_launcher.py" in build and "isox-apps" in build
+    assert "Exec=/usr/local/bin/isox-wifi-panel" in build
+    assert "Exec=nm-connection-editor" not in build
     assert 'for shortcut in google youtube chatgpt; do' in build
     assert (
         'isox-launcher.desktop" config/includes.chroot/usr/share/applications/isox-launcher.desktop'
@@ -281,6 +283,13 @@ def test_launcher_uses_installed_desktop_entries_without_plain_letter_hotkeys():
     assert "INTERNAL_DESKTOP_IDS" in launcher
     assert "_refresh_applications()" in launcher
     assert "XDG_DATA_HOME" in launcher and "flatpak" in launcher
+    assert "shutil.which(executable)" in launcher
+    assert "Gtk.ComboBoxText()" in launcher
+    assert '"favorites"' in launcher and '"recent"' in launcher
+    assert "self.favorite_ids" in launcher and "self.recent_ids" in launcher
+    assert "Gtk.ToggleButton" in launcher
+    assert 'application-x-executable' in launcher
+    assert "self._app_category(app)" in launcher
 
 
 def test_file_operations_are_confirmed_and_run_in_background():

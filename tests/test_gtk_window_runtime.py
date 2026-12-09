@@ -765,14 +765,20 @@ def exercise_application_launcher() -> None:
             encoding="utf-8",
         )
 
-        def write_entry(path: Path, name: str, executable: str = "/usr/bin/true", extra: str = "") -> None:
+        def write_entry(
+            path: Path,
+            name: str,
+            executable: str = "/usr/bin/true",
+            extra: str = "",
+            icon: str = "application-x-executable",
+        ) -> None:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(
                 "[Desktop Entry]\n"
                 "Type=Application\n"
                 f"Name={name}\n"
                 f"Exec={executable}\n"
-                "Icon=application-x-executable\n"
+                f"Icon={icon}\n"
                 "Terminal=false\n"
                 "Categories=Utility;\n"
                 f"{extra}",
@@ -799,6 +805,11 @@ def exercise_application_launcher() -> None:
             entry = first_root / f"secondary-{index:02}.desktop"
             write_entry(entry, f"Secondary Application {index:02}")
         write_entry(
+            first_root / "broken.desktop",
+            "Broken application",
+            executable="/usr/bin/isox-missing-test-program",
+        )
+        write_entry(
             second_root / "secondary-00.desktop",
             "Duplicate that must be shadowed",
         )
@@ -823,15 +834,19 @@ def exercise_application_launcher() -> None:
         write_entry(
             first_root / "Development" / "Nested.desktop",
             "Nested utility",
+            extra="Categories=Development;\n",
+            icon="isox-deliberately-missing-icon",
         )
 
         source = textwrap.dedent("""
             import os
+            import json
             import sys
+            import traceback
             from pathlib import Path
             import gi
             gi.require_version("Gtk", "3.0")
-            from gi.repository import GLib
+            from gi.repository import GLib, Gtk
             sys.path.insert(0, os.environ["ISOX_APP_DIR"])
             import isox_launcher
 
@@ -847,6 +862,7 @@ def exercise_application_launcher() -> None:
             refreshed_entry = Path(os.environ["ISOX_REFRESHED_ENTRY"])
             trace_path = Path(os.environ["ISOX_LAUNCHER_TRACE"])
             click_path = Path(os.environ["ISOX_LAUNCHER_CLICK"])
+            preferences_path = Path(os.environ["XDG_CONFIG_HOME"]) / "iso-x" / "launcher.json"
             hide_count = 0
 
             def reopen():
@@ -856,6 +872,18 @@ def exercise_application_launcher() -> None:
                     "launcher did not refresh installed applications when reopened"
                 )
                 if hide_count == 1:
+                    preferences = json.loads(preferences_path.read_text(encoding="utf-8"))
+                    calculator = next(
+                        app for app in application.window.apps
+                        if app.get_display_name() == "Calculator"
+                    )
+                    calculator_id = application.window._app_id(calculator)
+                    assert calculator_id in preferences["favorites"]
+                    assert preferences["recent"][0] == calculator_id
+                    application.window.mode_filter.set_active_id("recent")
+                    assert len(application.window.filtered_apps) == 1
+                    assert application.window.filtered_apps[0].get_display_name() == "Calculator"
+                    application.window.mode_filter.set_active_id("all")
                     refreshed_entry.unlink()
                 return GLib.SOURCE_REMOVE
 
@@ -897,7 +925,7 @@ def exercise_application_launcher() -> None:
                     )
                     ready_path.write_text("READY", encoding="utf-8")
                 except Exception as error:
-                    result_path.write_text(f"ERROR: {type(error).__name__}: {error}", encoding="utf-8")
+                    result_path.write_text(traceback.format_exc(), encoding="utf-8")
                     application.quit()
                 return GLib.SOURCE_REMOVE
 
@@ -932,12 +960,58 @@ def exercise_application_launcher() -> None:
                     app_names = {app.get_display_name() for app in window.apps}
                     assert "System copy of hidden internal tool" not in app_names
                     assert "System copy of hidden desktop entry" not in app_names
+                    assert "Broken application" not in app_names
                     assert len(window.preferred) == 8
                     assert len(window.primary_grid.get_children()) == 8
                     assert window.showing_all and window.all_page.get_visible(), (
                         "launcher must open directly to the complete application list"
                     )
                     assert len(window.all_list.get_children()) == 59
+                    category_headers = [
+                        row.get_header()
+                        for row in window.all_list.get_children()
+                        if row.get_header() is not None
+                    ]
+                    assert len(category_headers) >= 2, [
+                        header.get_text() for header in category_headers
+                    ]
+                    nested = next(
+                        app for app in window.apps
+                        if app.get_display_name() == "Nested utility"
+                    )
+                    nested_button = window._app_button(nested, compact=True)
+                    nested_box = nested_button.get_child()
+                    nested_children = nested_box.get_children() if nested_box else []
+                    assert nested_children, f"app icon widget missing: {nested_box!r}"
+                    nested_image = nested_children[0]
+                    assert nested_image.get_storage_type() == Gtk.ImageType.ICON_NAME
+                    assert nested_image.get_property("icon-name") == "application-x-executable"
+                    window.mode_filter.set_active_id("favorites")
+                    assert not window.filtered_apps
+                    window.mode_filter.set_active_id("all")
+                    window.category_filter.set_active_id("Development")
+                    assert [app.get_display_name() for app in window.filtered_apps] == [
+                        "Nested utility"
+                    ]
+                    window.category_filter.set_active_id("all")
+                    calculator = next(
+                        app for app in window.apps
+                        if app.get_display_name() == "Calculator"
+                    )
+                    calculator_index = window.filtered_apps.index(calculator)
+                    calculator_row = window.all_list.get_row_at_index(calculator_index)
+                    favorite_button = calculator_row.get_child().get_children()[1]
+                    favorite_button.clicked()
+                    assert window._app_id(calculator) in window.favorite_ids
+                    reloaded_window = isox_launcher.LauncherWindow(application)
+                    assert reloaded_window.favorite_ids == window.favorite_ids
+                    assert reloaded_window.recent_ids == window.recent_ids
+                    reloaded_window.destroy()
+                    window.mode_filter.set_active_id("favorites")
+                    assert [app.get_display_name() for app in window.filtered_apps] == [
+                        "Calculator"
+                    ]
+                    window.mode_filter.set_active_id("all")
                     window.connect("hide", hidden)
                     window._show_primary(None)
                     assert window.primary_page.get_visible()
@@ -973,7 +1047,7 @@ def exercise_application_launcher() -> None:
                     window.back_button.emit("clicked")
                     GLib.timeout_add(100, prepare_launch_click)
                 except Exception as error:
-                    result_path.write_text(f"ERROR: {type(error).__name__}: {error}", encoding="utf-8")
+                    result_path.write_text(traceback.format_exc(), encoding="utf-8")
                     application.quit()
                 return GLib.SOURCE_REMOVE
 
@@ -992,6 +1066,7 @@ def exercise_application_launcher() -> None:
             "ISOX_REFRESHED_ENTRY": str(refreshed_entry),
             "ISOX_LAUNCHER_TRACE": str(root / "outside-click.txt"),
             "ISOX_LAUNCHER_CLICK": str(root / "app-click.txt"),
+            "XDG_CONFIG_HOME": str(root / "config"),
         })
         process = subprocess.Popen(
             [sys.executable, "-c", source], env=env,

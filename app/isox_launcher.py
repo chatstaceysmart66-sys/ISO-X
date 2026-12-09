@@ -2,7 +2,10 @@
 """Small GTK launcher backed by the installed desktop-entry catalog."""
 from __future__ import annotations
 
+import json
 import os
+import shutil
+import tempfile
 from pathlib import Path
 
 import gi
@@ -40,6 +43,19 @@ PREFERRED_IDS = (
     "xfce4-screenshooter.desktop",
 )
 INTERNAL_DESKTOP_IDS = frozenset({"iso-x.desktop", "isox-launcher.desktop"})
+CATEGORY_LABELS_AR = {
+    "AudioVideo": "الصوت والفيديو",
+    "Development": "التطوير",
+    "Education": "التعليم",
+    "Game": "الألعاب",
+    "Graphics": "الرسوم",
+    "Network": "الإنترنت",
+    "Office": "المكتب",
+    "Science": "العلوم",
+    "Settings": "الإعدادات",
+    "System": "النظام",
+    "Utility": "الأدوات",
+}
 
 
 def installed_applications() -> list[Gio.DesktopAppInfo]:
@@ -64,11 +80,20 @@ def installed_applications() -> list[Gio.DesktopAppInfo]:
                 or not path.is_file()
             ):
                 continue
-            app = Gio.DesktopAppInfo.new_from_filename(str(path))
+            try:
+                app = Gio.DesktopAppInfo.new_from_filename(str(path))
+            except TypeError:
+                continue
             if app is None:
                 continue
             seen_entries.add(entry)
-            if app.get_is_hidden() or not app.should_show() or not app.get_executable():
+            executable = app.get_executable()
+            if (
+                app.get_is_hidden()
+                or not app.should_show()
+                or not executable
+                or shutil.which(executable) is None
+            ):
                 continue
             apps[entry] = app
     return sorted(
@@ -107,10 +132,23 @@ class LauncherWindow(Gtk.Window):
         self.apps = installed_applications()
         self.preferred = self._preferred_apps()
         self.filtered_apps = self.apps
+        config_home = Path(
+            os.environ.get("XDG_CONFIG_HOME")
+            or Path(GLib.get_home_dir()) / ".config"
+        )
+        self.preferences_path = config_home / "iso-x" / "launcher.json"
+        self.favorite_ids: set[str] = set()
+        self.recent_ids: list[str] = []
+        self.preferences_error: str | None = None
+        self._updating_favorite = False
+        self._load_preferences()
         self.showing_all = True
         self.status = Gtk.Label(xalign=0, wrap=True)
         self.status.set_no_show_all(True)
         self._build_ui()
+        if self.preferences_error:
+            self.status.set_text(self.preferences_error)
+            self.status.show()
 
     def _install_css(self) -> None:
         provider = Gtk.CssProvider()
@@ -126,6 +164,9 @@ class LauncherWindow(Gtk.Window):
             }
             .isox-launcher button.suggested-action {
                 background: #1e6bff; color: white; border-radius: 9px;
+            }
+            .isox-launcher .category-heading {
+                color: #4fb4ff; font-weight: 700; padding-top: 6px;
             }
         """)
         screen = Gdk.Screen.get_default()
@@ -190,8 +231,22 @@ class LauncherWindow(Gtk.Window):
         )
         self.search.connect("search-changed", self._search_changed)
         self.all_page.pack_start(self.search, False, False, 0)
+        filters = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        self.mode_filter = Gtk.ComboBoxText()
+        self.mode_filter.append("all", "كل التطبيقات" if self._is_arabic() else "All apps")
+        self.mode_filter.append("favorites", "المفضلة" if self._is_arabic() else "Favorites")
+        self.mode_filter.append("recent", "المستخدمة مؤخراً" if self._is_arabic() else "Recently used")
+        self.mode_filter.set_active_id("all")
+        self.mode_filter.connect("changed", self._filter_changed)
+        filters.pack_start(self.mode_filter, True, True, 0)
+        self.category_filter = Gtk.ComboBoxText()
+        self._populate_category_filter()
+        self.category_filter.connect("changed", self._filter_changed)
+        filters.pack_start(self.category_filter, True, True, 0)
+        self.all_page.pack_start(filters, False, False, 0)
         self.all_list = Gtk.ListBox()
         self.all_list.set_selection_mode(Gtk.SelectionMode.NONE)
+        self.all_list.set_header_func(self._set_category_header)
         self.all_scroll = Gtk.ScrolledWindow()
         self.all_scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
         self.all_scroll.add(self.all_list)
@@ -200,6 +255,84 @@ class LauncherWindow(Gtk.Window):
         outer.pack_end(self.status, False, False, 0)
         self.primary_page.hide()
         self._render_all()
+
+    def _load_preferences(self) -> None:
+        try:
+            data = json.loads(self.preferences_path.read_text(encoding="utf-8"))
+            favorites = data["favorites"]
+            recent = data["recent"]
+            if (
+                not isinstance(favorites, list)
+                or not all(isinstance(item, str) for item in favorites)
+                or not isinstance(recent, list)
+                or not all(isinstance(item, str) for item in recent)
+            ):
+                raise ValueError("favorite and recent entries must be string lists")
+        except FileNotFoundError:
+            return
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            self.preferences_error = (
+                f"تعذر قراءة تفضيلات المشغّل؛ ستُستخدم إعدادات مؤقتة: {error}"
+                if self._is_arabic()
+                else f"Could not read launcher preferences; using temporary settings: {error}"
+            )
+            return
+        self.favorite_ids = set(favorites)
+        self.recent_ids = list(dict.fromkeys(recent))[:12]
+
+    def _save_preferences(self) -> None:
+        self.preferences_path.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            dir=self.preferences_path.parent,
+            prefix=".launcher-",
+            suffix=".json",
+            delete=False,
+        ) as temporary:
+            temporary_path = Path(temporary.name)
+            json.dump(
+                {
+                    "favorites": sorted(self.favorite_ids),
+                    "recent": self.recent_ids[:12],
+                },
+                temporary,
+                ensure_ascii=False,
+                indent=2,
+            )
+            temporary.write("\n")
+        os.replace(temporary_path, self.preferences_path)
+
+    @staticmethod
+    def _app_id(app: Gio.DesktopAppInfo) -> str:
+        return app.get_id() or app.get_executable() or app.get_display_name()
+
+    @staticmethod
+    def _app_category(app: Gio.DesktopAppInfo) -> str:
+        categories = (app.get_categories() or "").split(";")
+        return next(
+            (category for category in categories if category in CATEGORY_LABELS_AR),
+            next((category for category in categories if category), "Other"),
+        )
+
+    def _populate_category_filter(self) -> None:
+        selected = self.category_filter.get_active_id()
+        self.category_filter.remove_all()
+        self.category_filter.append("all", "كل الفئات" if self._is_arabic() else "All categories")
+        categories = sorted(
+            {self._app_category(app) for app in self.apps},
+            key=str.casefold,
+        )
+        for category in categories:
+            label = (
+                CATEGORY_LABELS_AR.get(category, category)
+                if self._is_arabic()
+                else category
+            )
+            self.category_filter.append(category, label)
+        self.category_filter.set_active_id(
+            selected if selected in categories else "all"
+        )
 
     def _render_primary(self) -> None:
         for child in self.primary_grid.get_children():
@@ -219,9 +352,9 @@ class LauncherWindow(Gtk.Window):
     def _refresh_applications(self) -> None:
         self.apps = installed_applications()
         self.preferred = self._preferred_apps()
-        self.filtered_apps = self.apps
+        self._populate_category_filter()
         self._render_primary()
-        self._render_all()
+        self._apply_filters()
 
     @staticmethod
     def _is_arabic() -> bool:
@@ -235,10 +368,15 @@ class LauncherWindow(Gtk.Window):
             spacing=9,
         )
         app_icon = app.get_icon()
-        icon = (
-            Gtk.Image.new_from_gicon(app_icon, Gtk.IconSize.DIALOG)
-            if app_icon is not None
-            else Gtk.Image.new_from_icon_name("application-x-executable", Gtk.IconSize.DIALOG)
+        theme = Gtk.IconTheme.get_default()
+        if isinstance(app_icon, Gio.ThemedIcon) and not any(
+            theme.has_icon(name) for name in app_icon.get_names()
+        ):
+            app_icon = None
+        elif isinstance(app_icon, Gio.FileIcon) and not app_icon.get_file().query_exists(None):
+            app_icon = None
+        icon = Gtk.Image.new_from_gicon(app_icon, Gtk.IconSize.DIALOG) if app_icon else (
+            Gtk.Image.new_from_icon_name("application-x-executable", Gtk.IconSize.DIALOG)
         )
         icon.set_pixel_size(40 if compact else 36)
         box.pack_start(icon, False, False, 0)
@@ -264,9 +402,33 @@ class LauncherWindow(Gtk.Window):
         self.primary_page.show_all()
 
     def _search_changed(self, entry: Gtk.SearchEntry) -> None:
-        terms = entry.get_text().casefold().split()
+        self._apply_filters(entry.get_text())
+
+    def _filter_changed(self, *_args) -> None:
+        if hasattr(self, "search"):
+            self._apply_filters()
+
+    def _apply_filters(self, query: str | None = None) -> None:
+        if query is None:
+            query = self.search.get_text() if hasattr(self, "search") else ""
+        terms = query.casefold().split()
+        mode = self.mode_filter.get_active_id() if hasattr(self, "mode_filter") else "all"
+        category = (
+            self.category_filter.get_active_id()
+            if hasattr(self, "category_filter")
+            else "all"
+        )
+        apps = self.apps
+        if mode == "favorites":
+            apps = [app for app in apps if self._app_id(app) in self.favorite_ids]
+        elif mode == "recent":
+            recent_order = {app_id: index for index, app_id in enumerate(self.recent_ids)}
+            apps = [app for app in apps if self._app_id(app) in recent_order]
+            apps.sort(key=lambda app: recent_order[self._app_id(app)])
+        if category != "all":
+            apps = [app for app in apps if self._app_category(app) == category]
         self.filtered_apps = [
-            app for app in self.apps
+            app for app in apps
             if all(
                 term in " ".join((
                     app.get_display_name(),
@@ -278,21 +440,111 @@ class LauncherWindow(Gtk.Window):
                 for term in terms
             )
         ]
+        if mode != "recent":
+            self.filtered_apps.sort(
+                key=lambda app: (
+                    self._app_category(app).casefold(),
+                    app.get_display_name().casefold(),
+                    self._app_id(app).casefold(),
+                )
+            )
         self._render_all()
 
     def _render_all(self) -> None:
         for row in self.all_list.get_children():
             self.all_list.remove(row)
+        if not self.filtered_apps:
+            empty_row = Gtk.ListBoxRow()
+            empty = Gtk.Label(
+                label="لا توجد تطبيقات مطابقة." if self._is_arabic()
+                else "No matching applications."
+            )
+            empty.set_margin_top(12)
+            empty_row.add(empty)
+            self.all_list.add(empty_row)
+            empty_row.show_all()
+            return
         self._append_apps(0, len(self.filtered_apps))
+
+    def _set_category_header(self, row, before, *_args) -> None:
+        index = row.get_index()
+        if index < 0 or index >= len(self.filtered_apps):
+            row.set_header(None)
+            return
+        category = self._app_category(self.filtered_apps[index])
+        previous_category = None
+        if before is not None:
+            previous_index = before.get_index()
+            if 0 <= previous_index < len(self.filtered_apps):
+                previous_category = self._app_category(
+                    self.filtered_apps[previous_index]
+                )
+        if category == previous_category:
+            row.set_header(None)
+            return
+        heading = Gtk.Label(
+            label=(
+                CATEGORY_LABELS_AR.get(category, category)
+                if self._is_arabic()
+                else category
+            ),
+            xalign=0,
+        )
+        heading.get_style_context().add_class("category-heading")
+        row.set_header(heading)
 
     def _append_apps(self, start: int, end: int) -> None:
         for app in self.filtered_apps[start:end]:
             row = Gtk.ListBoxRow()
-            row.add(self._app_button(app, compact=True))
+            content = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+            content.pack_start(self._app_button(app, compact=True), True, True, 0)
+            favorite = Gtk.ToggleButton(label="★" if self._app_id(app) in self.favorite_ids else "☆")
+            favorite.set_active(self._app_id(app) in self.favorite_ids)
+            favorite.set_tooltip_text(
+                "إزالة من المفضلة" if favorite.get_active() else "إضافة إلى المفضلة"
+            )
+            favorite.connect("toggled", self._toggle_favorite, app)
+            content.pack_end(favorite, False, False, 0)
+            row.add(content)
             self.all_list.add(row)
             row.show_all()
 
+    def _toggle_favorite(
+        self, button: Gtk.ToggleButton, app: Gio.DesktopAppInfo
+    ) -> None:
+        if self._updating_favorite:
+            return
+        app_id = self._app_id(app)
+        was_favorite = app_id in self.favorite_ids
+        if button.get_active():
+            self.favorite_ids.add(app_id)
+        else:
+            self.favorite_ids.discard(app_id)
+        try:
+            self._save_preferences()
+        except OSError as error:
+            if was_favorite:
+                self.favorite_ids.add(app_id)
+            else:
+                self.favorite_ids.discard(app_id)
+            self.status.set_text(f"تعذر حفظ المفضلة: {error}")
+            self.status.show()
+            self._updating_favorite = True
+            button.set_active(was_favorite)
+            self._updating_favorite = False
+            button.set_label("★" if was_favorite else "☆")
+            button.set_tooltip_text(
+                "إزالة من المفضلة" if was_favorite else "إضافة إلى المفضلة"
+            )
+            return
+        button.set_label("★" if button.get_active() else "☆")
+        button.set_tooltip_text(
+            "إزالة من المفضلة" if button.get_active() else "إضافة إلى المفضلة"
+        )
+        self._apply_filters()
+
     def _launch_app(self, _button: Gtk.Button, app: Gio.DesktopAppInfo) -> None:
+        previous_recent = self.recent_ids
         try:
             if not app.launch([], None):
                 self.status.set_text(
@@ -301,8 +553,18 @@ class LauncherWindow(Gtk.Window):
                 )
                 self.status.show()
                 return
+            app_id = self._app_id(app)
+            self.recent_ids = [app_id, *(
+                item for item in self.recent_ids if item != app_id
+            )][:12]
+            self._save_preferences()
         except GLib.Error as error:
             self.status.set_text(str(error))
+            self.status.show()
+            return
+        except OSError as error:
+            self.recent_ids = previous_recent
+            self.status.set_text(f"تعذر حفظ سجل التطبيقات المستخدمة: {error}")
             self.status.show()
             return
         self._hide()
