@@ -16,3 +16,15 @@ label live-@FLAVOUR@-failsafe
 	linux @LINUX@
 	initrd @INITRD@
 	append @APPEND_LIVE_FAILSAFE@
+
+label live-@FLAVOUR@-toram
+	menu label Live system (@FLAVOUR@) copied to memory
+	linux @LINUX@
+	initrd @INITRD@
+	append @APPEND_LIVE@ toram
+
+label live-@FLAVOUR@-rescue
+	menu label ISO-X troubleshooting (failsafe)
+	linux @LINUX@
+	initrd @INITRD@
+	append @APPEND_LIVE_FAILSAFE@

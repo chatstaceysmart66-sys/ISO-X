@@ -52,21 +52,28 @@ def normalize_config(path: Path, nonce: str, kind: str) -> None:
     for line in lines:
         stripped = line.strip()
         if kind == "syslinux" and stripped.startswith("label "):
-            current_entry = stripped.split(maxsplit=1)[1]
+            label = stripped.split(maxsplit=1)[1]
+            if label.endswith(("-failsafe", "-rescue")):
+                current_entry = ""
+            elif label.endswith("-toram"):
+                current_entry = "toram"
+            elif label.endswith("-persistence"):
+                current_entry = "persistence"
+            elif label.startswith("live-"):
+                current_entry = "normal"
+            else:
+                current_entry = ""
         elif kind == "grub" and stripped.startswith("menuentry "):
             current_entry = (
                 "persistence" if "Live system" in stripped and "with Persistence" in stripped
+                else "toram" if "copied to memory" in stripped
                 else "normal" if "Live system" in stripped and "fail-safe" not in stripped.lower()
                 else ""
             )
 
         command = stripped.split(maxsplit=1)[0] if stripped else ""
         is_kernel_line = command == ("append" if kind == "syslinux" else "linux")
-        is_live_entry = (
-            current_entry.startswith("live-") and not current_entry.endswith("-failsafe")
-            if kind == "syslinux"
-            else bool(current_entry)
-        )
+        is_live_entry = bool(current_entry)
         if not is_kernel_line or not is_live_entry:
             rewritten.append(line)
             continue
@@ -74,11 +81,8 @@ def normalize_config(path: Path, nonce: str, kind: str) -> None:
         tokens = stripped.split()
         prefix_size = 1 if kind == "syslinux" else 2
         prefix, args = tokens[:prefix_size], tokens[prefix_size:]
-        persistence = (
-            current_entry.endswith("-persistence")
-            if kind == "syslinux"
-            else current_entry == "persistence"
-        )
+        persistence = current_entry == "persistence"
+        toram = current_entry == "toram"
         nonce_token = f"isox.ci.nonce={nonce}"
         if args.count("isox.ci=1") != 1 or args.count(nonce_token) != 1:
             raise ValueError(f"{path}: expected exactly one CI flag and the supplied nonce")
@@ -100,14 +104,15 @@ def normalize_config(path: Path, nonce: str, kind: str) -> None:
             EXPECTED_BASE
             + (["findiso=${iso_path}"] if kind == "grub" else [])
             + (["persistence"] if persistence else [])
+            + (["toram"] if toram else [])
         )
         if args != expected:
             raise ValueError(f"{path}: unexpected boot arguments for {current_entry}: {args!r}")
         rewritten.append(" ".join(prefix + args))
         changed += 1
 
-    if changed != 2:
-        raise ValueError(f"{path}: expected two live kernel entries, normalized {changed}")
+    if changed != 3:
+        raise ValueError(f"{path}: expected normal, persistence, and toram entries; normalized {changed}")
     replace_config_atomically(path, "\n".join(rewritten) + "\n")
 
 

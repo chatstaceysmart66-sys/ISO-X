@@ -38,6 +38,15 @@ assert "\tmenu default" in syslinux_template
 assert "set timeout=10" in grub_template
 assert 'set default="Live system (amd64) with Persistence"' in grub_template
 assert "with Persistence" in grub_template
+assert "--memtest memtest86+" in auto
+assert "label live-@FLAVOUR@-failsafe" in syslinux_template
+assert "append @APPEND_LIVE_FAILSAFE@" in syslinux_template
+assert "label live-@FLAVOUR@-toram" in syslinux_template
+assert "append @APPEND_LIVE@ toram" in syslinux_template
+assert 'menuentry "Live system (amd64, fail-safe mode)"' in grub_template
+assert "linux @KERNEL_LIVE@ @APPEND_LIVE_FAILSAFE@" in grub_template
+assert 'menuentry "Live system (amd64) copied to memory"' in grub_template
+assert "linux @KERNEL_LIVE@ @APPEND_LIVE@ toram" in grub_template
 usb_writer = (ROOT / "scripts/write-usb.sh").read_text(encoding="utf-8")
 assert 'mode="${2:-persistence}"' in usb_writer
 assert "sfdisk --append --no-reread --wipe never" in usb_writer
@@ -722,14 +731,23 @@ def test_generated_boot_config_validator_rejects_stalls_and_ci_leaks():
             "\tlinux /live/vmlinuz\n\tinitrd /live/initrd.img\n\tappend boot=live quiet\n"
             "label live-amd64-persistence\n\tmenu label Live system (amd64) with Persistence\n"
             "\tmenu default\n"
-            "\tlinux /live/vmlinuz\n\tinitrd /live/initrd.img\n\tappend boot=live quiet persistence\n",
+            "\tlinux /live/vmlinuz\n\tinitrd /live/initrd.img\n\tappend boot=live quiet persistence\n"
+            "label live-amd64-failsafe\n\tappend boot=live quiet nomodeset\n"
+            "label live-amd64-toram\n\tappend boot=live quiet toram\n"
+            "label live-amd64-rescue\n\tappend boot=live quiet nomodeset\n",
             encoding="utf-8",
         )
         grub.write_text(
             'set default="Live system (amd64) with Persistence"\nset timeout=10\n'
             'menuentry "Live system (amd64)" {\n linux /live/vmlinuz boot=live quiet\n}\n'
             'menuentry "Live system (amd64) with Persistence" {\n'
-            " linux /live/vmlinuz boot=live quiet persistence\n}\n",
+            " linux /live/vmlinuz boot=live quiet persistence\n}\n"
+            'menuentry "Live system (amd64, fail-safe mode)" {\n'
+            " linux /live/vmlinuz boot=live quiet nomodeset\n}\n"
+            'menuentry "Live system (amd64) copied to memory" {\n'
+            " linux /live/vmlinuz boot=live quiet toram\n}\n"
+            'menuentry "ISO-X troubleshooting (failsafe)" {\n'
+            " linux /live/vmlinuz boot=live quiet nomodeset\n}\n",
             encoding="utf-8",
         )
         result = subprocess.run(
@@ -738,6 +756,16 @@ def test_generated_boot_config_validator_rejects_stalls_and_ci_leaks():
         )
         assert result.returncode == 0, result.stderr
         assert "PASS:" in result.stdout
+
+        valid_grub = grub.read_text(encoding="utf-8")
+        grub.write_text(valid_grub.replace("boot=live quiet toram", "boot=live quiet"), encoding="utf-8")
+        result = subprocess.run(
+            ["bash", str(validator), str(isolinux), str(live), str(grub), "0", ""],
+            capture_output=True, text=True, check=False,
+        )
+        assert result.returncode != 0
+        assert "BIOS and UEFI toram kernel parameters differ" in result.stderr
+        grub.write_text(valid_grub, encoding="utf-8")
 
         grub.write_text(
             grub.read_text(encoding="utf-8").replace(
@@ -784,14 +812,26 @@ def test_generated_boot_config_validator_rejects_stalls_and_ci_leaks():
             "label live-amd64\nappend boot=live quiet isox.ci=1 "
             f"isox.ci.nonce={nonce}\n"
             "label live-amd64-persistence\nmenu default\nappend boot=live quiet isox.ci=1 "
-            f"isox.ci.nonce={nonce} persistence\n",
+            f"isox.ci.nonce={nonce} persistence\n"
+            "label live-amd64-failsafe\nappend boot=live quiet nomodeset isox.ci=1 "
+            f"isox.ci.nonce={nonce}\n"
+            "label live-amd64-toram\nappend boot=live quiet toram isox.ci=1 "
+            f"isox.ci.nonce={nonce}\n"
+            "label live-amd64-rescue\nappend boot=live quiet nomodeset isox.ci=1 "
+            f"isox.ci.nonce={nonce}\n",
             encoding="utf-8",
         )
         grub.write_text(
             f'set default="Live system (amd64) with Persistence"\nset timeout=10\n'
             f'menuentry "Live system (amd64)" {{\n linux /live/vmlinuz boot=live quiet isox.ci=1 isox.ci.nonce={nonce}\n}}\n'
             f'menuentry "Live system (amd64) with Persistence" {{\n'
-            f" linux /live/vmlinuz boot=live quiet isox.ci=1 isox.ci.nonce={nonce} persistence\n}}\n",
+            f" linux /live/vmlinuz boot=live quiet isox.ci=1 isox.ci.nonce={nonce} persistence\n}}\n"
+            f'menuentry "Live system (amd64, fail-safe mode)" {{\n'
+            f" linux /live/vmlinuz boot=live quiet nomodeset isox.ci=1 isox.ci.nonce={nonce}\n}}\n"
+            f'menuentry "Live system (amd64) copied to memory" {{\n'
+            f" linux /live/vmlinuz boot=live quiet toram isox.ci=1 isox.ci.nonce={nonce}\n}}\n"
+            f'menuentry "ISO-X troubleshooting (failsafe)" {{\n'
+            f" linux /live/vmlinuz boot=live quiet nomodeset isox.ci=1 isox.ci.nonce={nonce}\n}}\n",
             encoding="utf-8",
         )
         result = subprocess.run(

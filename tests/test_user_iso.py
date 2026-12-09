@@ -175,6 +175,9 @@ class UserIsoTests(unittest.TestCase):
             f"console=ttyS0,115200n8 loglevel=7 systemd.show_status=yes "
             f"systemd.log_target=console isox.ci=1 isox.ci.nonce={NONCE} "
             f"isox.ci.stability=30 persistence\n"
+            "label live-amd64-toram\n"
+            f"append {' '.join(MODULE.EXPECTED_BASE)} isox.ci=1 "
+            f"isox.ci.nonce={NONCE} isox.ci.stability=30 toram\n"
             "label live-amd64-failsafe\nappend boot=live components username=user nomodeset\n"
         )
         with tempfile.TemporaryDirectory() as temporary:
@@ -184,6 +187,7 @@ class UserIsoTests(unittest.TestCase):
             lines = path.read_text(encoding="utf-8").splitlines()
         self.assertIn("append " + " ".join(MODULE.EXPECTED_BASE), lines)
         self.assertIn("append " + " ".join(MODULE.EXPECTED_BASE + ["persistence"]), lines)
+        self.assertIn("append " + " ".join(MODULE.EXPECTED_BASE + ["toram"]), lines)
         self.assertIn("append boot=live components username=user nomodeset", lines)
         self.assertFalse(any("isox.ci" in line for line in lines))
 
@@ -201,6 +205,12 @@ class UserIsoTests(unittest.TestCase):
             f"console=ttyS0,115200n8 loglevel=7 systemd.show_status=yes "
             f"systemd.log_target=console isox.ci=1 isox.ci.nonce={NONCE} "
             f"isox.ci.stability=30 findiso=${{iso_path}} persistence\n}}\n"
+            f'menuentry "Live system (amd64) copied to memory" {{\n'
+            f" linux /live/vmlinuz "
+            f"{' '.join(MODULE.EXPECTED_BASE[:3] + MODULE.EXPECTED_BASE[5:7])} console=tty0 "
+            f"console=ttyS0,115200n8 loglevel=7 systemd.show_status=yes "
+            f"systemd.log_target=console isox.ci=1 isox.ci.nonce={NONCE} "
+            f"isox.ci.stability=30 findiso=${{iso_path}} toram\n}}\n"
         )
         with tempfile.TemporaryDirectory() as temporary:
             path = Path(temporary) / "grub.cfg"
@@ -208,9 +218,10 @@ class UserIsoTests(unittest.TestCase):
             MODULE.normalize_config(path, NONCE, "grub")
             lines = path.read_text(encoding="utf-8").splitlines()
         linux_lines = [line.strip() for line in lines if line.lstrip().startswith("linux ")]
-        self.assertEqual(len(linux_lines), 2)
+        self.assertEqual(len(linux_lines), 3)
         self.assertIn(" ".join(MODULE.EXPECTED_BASE + ["findiso=${iso_path}"]), linux_lines[0])
         self.assertIn(" ".join(MODULE.EXPECTED_BASE + ["findiso=${iso_path}", "persistence"]), linux_lines[1])
+        self.assertIn(" ".join(MODULE.EXPECTED_BASE + ["findiso=${iso_path}", "toram"]), linux_lines[2])
 
     def test_rejects_wrong_nonce_and_unexpected_arguments(self):
         content = (
@@ -261,6 +272,11 @@ class UserIsoTests(unittest.TestCase):
             f"console=ttyS0,115200n8 loglevel=7 systemd.show_status=yes "
             f"systemd.log_target=console isox.ci=1 isox.ci.nonce={NONCE} "
             f"isox.ci.stability=30 persistence\n"
+            "label live-amd64-toram\n"
+            f"append boot=live config components username=user hostname=iso-x console=tty0 "
+            f"console=ttyS0,115200n8 loglevel=7 systemd.show_status=yes "
+            f"systemd.log_target=console isox.ci=1 isox.ci.nonce={NONCE} "
+            f"isox.ci.stability=30 toram\n"
         )
         grub = (
             'menuentry "Live system (amd64)" {\n'
@@ -273,6 +289,11 @@ class UserIsoTests(unittest.TestCase):
             f"console=ttyS0,115200n8 loglevel=7 systemd.show_status=yes "
             f"systemd.log_target=console isox.ci=1 isox.ci.nonce={NONCE} "
             f"isox.ci.stability=30 findiso=${{iso_path}} persistence\n}}\n"
+            f'menuentry "Live system (amd64) copied to memory" {{\n'
+            f" linux /live/vmlinuz boot=live config components username=user hostname=iso-x "
+            f"console=tty0 console=ttyS0,115200n8 loglevel=7 systemd.show_status=yes "
+            f"systemd.log_target=console isox.ci=1 isox.ci.nonce={NONCE} "
+            f"isox.ci.stability=30 findiso=${{iso_path}} toram\n}}\n"
         )
         with tempfile.TemporaryDirectory() as temporary:
             for name, content, kind in (
@@ -347,6 +368,11 @@ class UserIsoTests(unittest.TestCase):
                 f"systemd.log_target=console isox.ci=1 isox.ci.nonce={NONCE} "
                 f"isox.ci.stability=30 persistence\n"
                 "label live-amd64-failsafe\n\tappend boot=live components username=user nomodeset\n"
+                "label live-amd64-toram\n\tappend boot=live config components username=user hostname=iso-x "
+                "console=tty0 console=ttyS0,115200n8 loglevel=7 systemd.show_status=yes "
+                f"systemd.log_target=console isox.ci=1 isox.ci.nonce={NONCE} "
+                "isox.ci.stability=30 toram\n"
+                "label live-amd64-rescue\n\tappend boot=live components username=user nomodeset\n"
             )
             (tree / "isolinux/live.cfg").write_text(syslinux, encoding="utf-8")
             grub = (
@@ -361,7 +387,14 @@ class UserIsoTests(unittest.TestCase):
                 f"console=ttyS0,115200n8 loglevel=7 systemd.show_status=yes "
                 f"systemd.log_target=console isox.ci=1 isox.ci.nonce={NONCE} "
                 f"isox.ci.stability=30 findiso=${{iso_path}} persistence\n}}\n"
-                'menuentry "Live system (amd64 fail-safe mode)" {\n'
+                'menuentry "Live system (amd64, fail-safe mode)" {\n'
+                " linux /live/vmlinuz boot=live components username=user nomodeset\n}\n"
+                'menuentry "Live system (amd64) copied to memory" {\n'
+                f" linux /live/vmlinuz boot=live config components username=user hostname=iso-x "
+                f"console=tty0 console=ttyS0,115200n8 loglevel=7 systemd.show_status=yes "
+                f"systemd.log_target=console isox.ci=1 isox.ci.nonce={NONCE} "
+                "isox.ci.stability=30 findiso=${iso_path} toram\n}\n"
+                'menuentry "ISO-X troubleshooting (failsafe)" {\n'
                 " linux /live/vmlinuz boot=live components username=user nomodeset\n}\n"
             )
             (tree / "boot/grub/grub.cfg").write_text(grub, encoding="utf-8")

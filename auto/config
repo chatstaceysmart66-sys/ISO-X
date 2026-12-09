@@ -41,5 +41,5 @@ lb config noauto \
   --iso-volume "ISOX040_LIVE" \
   --bootappend-live "$BOOTAPPEND_LIVE" \
   --bootappend-live-failsafe "boot=live components username=user hostname=iso-x nomodeset noapic noacpi nosmp noapm nodma nomce nosplash" \
-  --memtest none \
+  --memtest memtest86+ \
   "${@}"

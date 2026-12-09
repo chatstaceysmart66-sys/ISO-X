@@ -70,6 +70,60 @@ awk '
   END { if (!normal || !persistence || invalid) exit 1 }
 ' "$grub_cfg" || fail "UEFI normal and persistence entries are invalid" "$grub_cfg"
 
+syslinux_args() {
+  local suffix="$1"
+  awk -v suffix="$suffix" '
+    $1 == "label" { label = $2 }
+    $1 == "append" && label ~ suffix "$" {
+      sub(/^[[:space:]]*append[[:space:]]+/, "")
+      print
+      found++
+    }
+    END { if (found != 1) exit 1 }
+  ' "$live_cfg"
+}
+
+grub_args() {
+  local title="$1"
+  awk -v title="$title" '
+    /^menuentry / { selected = index($0, title) > 0 }
+    selected && /^[[:space:]]*linux[[:space:]]/ {
+      sub(/^[[:space:]]*linux[[:space:]]+[^[:space:]]+[[:space:]]+/, "")
+      gsub(/(^|[[:space:]])findiso=[^[:space:]]+/, "")
+      gsub(/[[:space:]]+/, " ")
+      sub(/^[[:space:]]+/, "")
+      sub(/[[:space:]]+$/, "")
+      print
+      found++
+    }
+    /^}/ { selected = 0 }
+    END { if (found != 1) exit 1 }
+  ' "$grub_cfg"
+}
+
+syslinux_failsafe="$(syslinux_args '-failsafe$')" ||
+  fail "BIOS fail-safe entry is missing or ambiguous" "$live_cfg"
+syslinux_toram="$(syslinux_args '-toram$')" ||
+  fail "BIOS toram entry is missing or ambiguous" "$live_cfg"
+syslinux_rescue="$(syslinux_args '-rescue$')" ||
+  fail "BIOS troubleshooting entry is missing or ambiguous" "$live_cfg"
+grub_failsafe="$(grub_args 'fail-safe mode')" ||
+  fail "UEFI fail-safe entry is missing or ambiguous" "$grub_cfg"
+grub_toram="$(grub_args 'copied to memory')" ||
+  fail "UEFI toram entry is missing or ambiguous" "$grub_cfg"
+grub_rescue="$(grub_args 'ISO-X troubleshooting (failsafe)')" ||
+  fail "UEFI troubleshooting entry is missing or ambiguous" "$grub_cfg"
+[[ "$syslinux_failsafe" == "$grub_failsafe" ]] ||
+  fail "BIOS and UEFI fail-safe kernel parameters differ (BIOS: $syslinux_failsafe; UEFI: $grub_failsafe)" "$grub_cfg"
+[[ "$syslinux_toram" == "$grub_toram" ]] ||
+  fail "BIOS and UEFI toram kernel parameters differ" "$grub_cfg"
+[[ "$syslinux_failsafe" == "$syslinux_rescue" && "$grub_failsafe" == "$grub_rescue" ]] ||
+  fail "BIOS and UEFI troubleshooting parameters must match fail-safe mode" "$grub_cfg"
+[[ "$syslinux_toram" == *" toram"* && "$syslinux_toram" == boot=live* ]] ||
+  fail "toram entry must use live-boot's toram option" "$live_cfg"
+[[ "$syslinux_failsafe" == *" nomodeset"* && "$syslinux_failsafe" == boot=live* ]] ||
+  fail "fail-safe entry must include live boot and nomodeset" "$live_cfg"
+
 for config in "$live_cfg" "$grub_cfg"; do
   if [[ "$ci_boot" == 1 ]]; then
     grep -Fq 'isox.ci=1' "$config" || fail "CI diagnostic parameter is missing" "$config"

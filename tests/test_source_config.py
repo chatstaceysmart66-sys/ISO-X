@@ -31,7 +31,7 @@ for required in (
 for required in ('--distribution trixie', '--architectures amd64', '--binary-images iso-hybrid',
                  '--debian-installer live', '--debian-installer-gui true',
                  '--bootloaders "syslinux grub-efi"',
-                 'username=user hostname=iso-x', '--memtest none'):
+                 'username=user hostname=iso-x', '--memtest memtest86+'):
     assert required in auto_config, f"Missing live-build configuration: {required}"
 assert '--linux-packages "linux-image"' in auto_config
 assert "--apt-indices true" in auto_config, (
