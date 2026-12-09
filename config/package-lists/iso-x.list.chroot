@@ -149,6 +149,7 @@ vlc-l10n
 debian-installer-launcher
 # Functional desktop applications and Windows-like equivalents
 thunar
+thunar-archive-plugin
 xclip
 xfce4
 xfce4-goodies

@@ -265,10 +265,10 @@ for package in ("dmz-cursor-theme", "libnotify-bin", "xfce4-notifyd", "hardinfo"
 assert "fonts-kacst" not in packages and "pinta" not in packages
 assert "firmware-nvidia-graphics" not in packages, "A backports-only package would break the stable-only build"
 assert (ROOT / "desktop/tint2rc").read_text().count("panel_padding =") == 1
-assert "panel_items = LTESC" in (ROOT / "desktop/tint2rc").read_text()
+assert "panel_items = LTESBC" in (ROOT / "desktop/tint2rc").read_text()
 assert "xfce4-power-manager" in packages
 assert "xfce4-power-manager >/tmp/isox-power.log" in build
-assert {"thunar", "xclip", "file-roller", "xfce4-terminal"} <= set(packages)
+assert {"thunar", "thunar-archive-plugin", "xclip", "file-roller", "xfce4-terminal"} <= set(packages)
 thunar_actions = (ROOT / "desktop/thunar-uca.xml").read_text(encoding="utf-8")
 assert "xfce4-terminal --working-directory=%f" in thunar_actions
 assert "file-roller --extract-here %F" in thunar_actions

@@ -157,7 +157,16 @@ def test_pipewire_user_session_and_saved_network_profiles_are_configured():
     assert any(
         plugin == "systray" for plugin in panel_plugins
     )
-    assert "panel_items = LTESC" in (ROOT / "desktop/tint2rc").read_text(encoding="utf-8")
+    assert "panel_items = LTESBC" in (ROOT / "desktop/tint2rc").read_text(encoding="utf-8")
+
+
+def test_openbox_panel_exposes_battery_status():
+    tint2 = (ROOT / "desktop/tint2rc").read_text(encoding="utf-8")
+    assert re.search(r"^panel_items\s*=\s*\S*B\S*$", tint2, re.MULTILINE)
+    assert "battery_hide = never" in tint2
+    assert "battery_tooltip_enabled = 1" in tint2
+    assert "bat1_format = %p" in tint2
+    assert "bat2_format = %t" in tint2
 
 
 def test_openbox_network_bluetooth_and_audio_shortcuts_use_packaged_controls():
