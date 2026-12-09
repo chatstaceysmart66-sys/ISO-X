@@ -39,7 +39,6 @@ PREFERRED_IDS = (
     "vlc.desktop",
     "xfce4-screenshooter.desktop",
 )
-PAGE_SIZE = 8
 INTERNAL_DESKTOP_IDS = frozenset({"iso-x.desktop", "isox-launcher.desktop"})
 
 
@@ -108,8 +107,7 @@ class LauncherWindow(Gtk.Window):
         self.apps = installed_applications()
         self.preferred = self._preferred_apps()
         self.filtered_apps = self.apps
-        self.visible_count = PAGE_SIZE
-        self.showing_all = False
+        self.showing_all = True
         self.status = Gtk.Label(xalign=0, wrap=True)
         self.status.set_no_show_all(True)
         self._build_ui()
@@ -194,16 +192,13 @@ class LauncherWindow(Gtk.Window):
         self.all_page.pack_start(self.search, False, False, 0)
         self.all_list = Gtk.ListBox()
         self.all_list.set_selection_mode(Gtk.SelectionMode.NONE)
-        scroll = Gtk.ScrolledWindow()
-        scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
-        scroll.add(self.all_list)
-        self.all_page.pack_start(scroll, True, True, 0)
-        self.all_more = Gtk.Button(label="تحميل المزيد" if self._is_arabic() else "Load more")
-        self.all_more.connect("clicked", self._load_more)
-        self.all_page.pack_end(self.all_more, False, False, 0)
+        self.all_scroll = Gtk.ScrolledWindow()
+        self.all_scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        self.all_scroll.add(self.all_list)
+        self.all_page.pack_start(self.all_scroll, True, True, 0)
         outer.pack_start(self.all_page, True, True, 0)
         outer.pack_end(self.status, False, False, 0)
-        self.all_page.hide()
+        self.primary_page.hide()
         self._render_all()
 
     def _render_primary(self) -> None:
@@ -225,7 +220,6 @@ class LauncherWindow(Gtk.Window):
         self.apps = installed_applications()
         self.preferred = self._preferred_apps()
         self.filtered_apps = self.apps
-        self.visible_count = PAGE_SIZE
         self._render_primary()
         self._render_all()
 
@@ -284,14 +278,12 @@ class LauncherWindow(Gtk.Window):
                 for term in terms
             )
         ]
-        self.visible_count = PAGE_SIZE
         self._render_all()
 
     def _render_all(self) -> None:
         for row in self.all_list.get_children():
             self.all_list.remove(row)
-        self._append_apps(0, self.visible_count)
-        self._update_load_more()
+        self._append_apps(0, len(self.filtered_apps))
 
     def _append_apps(self, start: int, end: int) -> None:
         for app in self.filtered_apps[start:end]:
@@ -299,15 +291,6 @@ class LauncherWindow(Gtk.Window):
             row.add(self._app_button(app, compact=True))
             self.all_list.add(row)
             row.show_all()
-
-    def _update_load_more(self) -> None:
-        self.all_more.set_visible(self.visible_count < len(self.filtered_apps))
-
-    def _load_more(self, _button: Gtk.Button) -> None:
-        previous_count = self.visible_count
-        self.visible_count += PAGE_SIZE
-        self._append_apps(previous_count, self.visible_count)
-        self._update_load_more()
 
     def _launch_app(self, _button: Gtk.Button, app: Gio.DesktopAppInfo) -> None:
         try:

@@ -10,6 +10,7 @@ import sys
 import tempfile
 import time
 import textwrap
+from collections.abc import Callable
 from pathlib import Path
 
 
@@ -549,11 +550,13 @@ def exercise_keyboard_layouts() -> None:
     assert re.search(r"^layout:\s+ara,us$", config, re.MULTILINE), config
 
 
-def _wait_for_text(path: Path, expected: str) -> None:
+def _wait_for_text(path: Path, expected: str | Callable[[str], bool]) -> None:
     deadline = time.monotonic() + 5
     while time.monotonic() < deadline:
-        if path.is_file() and path.read_text(encoding="utf-8") == expected:
-            return
+        if path.is_file():
+            actual = path.read_text(encoding="utf-8")
+            if actual == expected or callable(expected) and expected(actual):
+                return
         time.sleep(0.05)
     actual = path.read_text(encoding="utf-8") if path.is_file() else "<no input received>"
     raise AssertionError(f"expected typed text {expected!r}, received {actual!r}")
@@ -718,6 +721,7 @@ def exercise_application_launcher() -> None:
         ready = root / "ready.txt"
         hide_count = root / "hide-count.txt"
         result = root / "launcher-result.txt"
+        scroll_value = root / "scroll-value.txt"
         refreshed_entry = first_root / "newly-installed.desktop"
         launch_script = root / "record-launch.py"
         launch_script.write_text(
@@ -741,10 +745,10 @@ def exercise_application_launcher() -> None:
             )
 
         preferred = (
-            ("firefox-esr.desktop", "Firefox", f"/usr/bin/python3 {launch_script}"),
+            ("firefox-esr.desktop", "Firefox"),
             ("thunar.desktop", "Files"),
             ("isox-store.desktop", "ISO-X Store"),
-            ("galculator.desktop", "Calculator"),
+            ("galculator.desktop", "Calculator", f"/usr/bin/python3 {launch_script}"),
             ("xfce4-terminal.desktop", "Terminal"),
             ("xfce4-settings-manager.desktop", "Settings"),
             ("vlc.desktop", "Media"),
@@ -804,6 +808,7 @@ def exercise_application_launcher() -> None:
             result_path = Path(os.environ["ISOX_LAUNCHER_RESULT"])
             ready_path = Path(os.environ["ISOX_LAUNCHER_READY"])
             hide_path = Path(os.environ["ISOX_LAUNCHER_HIDES"])
+            scroll_path = Path(os.environ["ISOX_LAUNCHER_SCROLL"])
             refreshed_entry = Path(os.environ["ISOX_REFRESHED_ENTRY"])
             trace_path = Path(os.environ["ISOX_LAUNCHER_TRACE"])
             click_path = Path(os.environ["ISOX_LAUNCHER_CLICK"])
@@ -829,13 +834,23 @@ def exercise_application_launcher() -> None:
                     GLib.timeout_add(350, application.quit)
 
             def prepare_launch_click():
+                application.window._show_all(None)
+                GLib.timeout_add(100, finish_launch_click)
+                return GLib.SOURCE_REMOVE
+
+            def finish_launch_click():
                 try:
                     window = application.window
-                    launch_button = window.primary_grid.get_child_at(0, 0)
-                    assert launch_button is not None
+                    app_index = next(
+                        index for index, app in enumerate(window.filtered_apps)
+                        if app.get_display_name() == "Calculator"
+                    )
+                    launch_row = window.all_list.get_row_at_index(app_index)
+                    assert launch_row is not None
+                    launch_button = launch_row.get_child()
                     allocation = launch_button.get_allocation()
                     assert allocation.width > 1 and allocation.height > 1, (
-                        f"primary app button was not allocated: {allocation.width}x{allocation.height}"
+                        f"application row was not allocated: {allocation.width}x{allocation.height}"
                     )
                     local_x, local_y = launch_button.translate_coordinates(
                         window, allocation.width // 2, allocation.height // 2
@@ -855,6 +870,20 @@ def exercise_application_launcher() -> None:
                 try:
                     window = application.window
                     close_if_outside = window._close_if_outside
+                    adjustment = window.all_scroll.get_vadjustment()
+                    adjustment.connect(
+                        "value-changed",
+                        lambda value: scroll_path.write_text(
+                            f"{value.get_value()}|{value.get_upper()}|"
+                            f"{value.get_page_size()}",
+                            encoding="utf-8",
+                        ),
+                    )
+                    scroll_path.write_text(
+                        f"{adjustment.get_value()}|{adjustment.get_upper()}|"
+                        f"{adjustment.get_page_size()}",
+                        encoding="utf-8",
+                    )
 
                     def trace_outside_click(x, y):
                         trace_path.write_text(f"{x},{y}", encoding="utf-8")
@@ -870,23 +899,26 @@ def exercise_application_launcher() -> None:
                     assert "System copy of hidden desktop entry" not in app_names
                     assert len(window.preferred) == 8
                     assert len(window.primary_grid.get_children()) == 8
+                    assert window.showing_all and window.all_page.get_visible(), (
+                        "launcher must open directly to the complete application list"
+                    )
+                    assert len(window.all_list.get_children()) == 59
                     window.connect("hide", hidden)
+                    window._show_primary(None)
+                    assert window.primary_page.get_visible()
                     window.more_button.emit("clicked")
-                    assert len(window.all_list.get_children()) == 8
-                    while window.all_more.get_visible():
-                        window._load_more(None)
                     assert len(window.all_list.get_children()) == 59
                     window.search.set_text("Application 49")
                     window._search_changed(window.search)
                     assert len(window.all_list.get_children()) == 1
                     window.search.set_text("")
                     window._search_changed(window.search)
-                    assert len(window.all_list.get_children()) == 8
+                    assert len(window.all_list.get_children()) == 59
                     window.back_button.emit("clicked")
                     assert window.primary_page.get_visible()
                     assert not window.all_page.get_visible()
                     window.more_button.emit("clicked")
-                    assert len(window.all_list.get_children()) == 8
+                    assert len(window.all_list.get_children()) == 59
                     refreshed_entry.write_text(
                         "[Desktop Entry]\\n"
                         "Type=Application\\n"
@@ -921,6 +953,7 @@ def exercise_application_launcher() -> None:
             "ISOX_LAUNCHER_RESULT": str(result),
             "ISOX_LAUNCHER_READY": str(ready),
             "ISOX_LAUNCHER_HIDES": str(hide_count),
+            "ISOX_LAUNCHER_SCROLL": str(scroll_value),
             "ISOX_REFRESHED_ENTRY": str(refreshed_entry),
             "ISOX_LAUNCHER_TRACE": str(root / "outside-click.txt"),
             "ISOX_LAUNCHER_CLICK": str(root / "app-click.txt"),
@@ -950,6 +983,23 @@ def exercise_application_launcher() -> None:
             x, y, width, height = screen_geometry(window_id)
             assert x <= click_x < x + width and y <= click_y < y + height, (
                 f"app click target {(click_x, click_y)} is outside launcher {(x, y, width, height)}"
+            )
+            run([
+                "xdotool", "mousemove", str(x + width // 2), str(y + height // 2),
+                "click", "--repeat", "20", "--delay", "25", "5",
+            ])
+            _wait_for_text(
+                scroll_value,
+                lambda value: (
+                    float(value.split("|")[0]) > 0
+                ),
+            )
+            run([
+                "xdotool", "click", "--repeat", "20", "--delay", "25", "4",
+            ])
+            _wait_for_text(
+                scroll_value,
+                lambda value: float(value.split("|")[0]) < 1,
             )
             run(["xdotool", "mousemove", str(click_x), str(click_y), "click", "1"])
             try:

@@ -190,7 +190,8 @@ def test_launcher_uses_installed_desktop_entries_without_plain_letter_hotkeys():
     assert "Gio.DesktopAppInfo.new_from_filename" in launcher
     assert "app.should_show()" in launcher
     assert "app.get_is_hidden()" in launcher
-    assert "PAGE_SIZE = 8" in launcher
+    assert "self.showing_all = True" in launcher
+    assert "self.all_scroll = Gtk.ScrolledWindow()" in launcher
     assert "self._show_all" in launcher and "self._show_primary" in launcher
     assert "Gdk.KEY_Escape" in launcher and "focus-out-event" in launcher
     assert "set_skip_taskbar_hint(True)" not in launcher
