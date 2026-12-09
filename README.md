@@ -31,6 +31,18 @@ Files and system settings, including saved NetworkManager connections, survive r
 - `app/isox_driver_manager.py` and `scripts/isox-driver-manager.py`: hardware recommendations and optional Debian APT driver installation, with Polkit authorization; physical driver operation still requires hardware validation.
 - `tests/`, `evidence/`, `docs/`: static checks, recorded evidence, acceptance plan, real-hardware checklist and reports. Start with [the real hardware acceptance checklist](docs/HARDWARE_ACCEPTANCE_CHECKLIST_AR.md).
 
+## Reference feature coverage
+
+The [CachyOS-to-ISO-X parity matrix](docs/ISOX-CACHYOS-COMPLETE-PARITY.csv)
+tracks features evidenced by the supplied CachyOS package snapshot, extracted
+user configuration and systemd links. Package/config presence is not treated
+as proof of runtime equivalence: each row records the test evidence and the
+remaining gap, including hardware- and built-image checks that have not been
+performed. `COMPLETE` means behavior was verified end-to-end for the stated
+scope; `INCOMPLETE` means only part is implemented; `NOT_PRESENT` means no
+equivalent workflow is present; and `UNVERIFIED` means runtime evidence is
+missing. No feature is currently marked `COMPLETE`.
+
 ## Testing
 
 ```bash

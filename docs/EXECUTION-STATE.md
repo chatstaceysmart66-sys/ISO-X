@@ -61,8 +61,9 @@ This is a continuation note, not a completion or release claim.
 - The workspace venv initially lacked Pillow and PyYAML; both were installed
   after those missing-dependency failures. The GTK test uses system Python
   because the venv lacks PyGObject.
-- Current parity matrix parses as valid CSV with 26 populated feature rows and
-  17 columns. It records source evidence separately from runtime assertions.
+- Current parity matrix has 36 feature rows and 18 columns, including an
+  explicit `Parity Status` field. It distinguishes complete, incomplete,
+  absent and unverified functionality; no row is marked complete.
 - No ISO was built, and no USB reboot or physical Wi-Fi acceptance was run.
 
 ## GTK runtime stabilization follow-up
@@ -87,6 +88,24 @@ This is a continuation note, not a completion or release claim.
 - These are source/simulation results only; physical USB, Wi-Fi, Bluetooth,
   and ISO build acceptance remain unverified.
 
+## Reference inventory expansion
+
+- Expanded `docs/ISOX-CACHYOS-COMPLETE-PARITY.csv` from 26 to 36 feature rows,
+  keeping all existing rows and adding explicit status labels.
+- Added evidence-bounded entries for screen locking, appearance, Thunar
+  context actions, privilege/firewall/audit coverage, printing, terminals,
+  archives, backup/restore, user/locale/time workflows, and service/monitoring
+  behavior.
+- Sources examined include the CachyOS package snapshot, extracted `/etc/skel`
+  KDE configuration, systemd service links, ISO-X package list, desktop XML,
+  and current runtime tests. The matrix treats those files as static evidence,
+  not proof that the reference or ISO-X UI was run.
+- The new rows explicitly mark backup/recovery as absent where no equivalent
+  workflow is present, and mark device/image-dependent behavior unverified.
+- README now links to the matrix and defines the four parity-state labels.
+- CSV validation: **36 feature rows, 18 consistent columns**: 18 incomplete,
+  16 unverified, 2 not present, 0 complete.
+
 ## Remaining high-priority work
 
 1. Add an end-to-end guest test that boots a persistence-enabled USB image,
@@ -99,9 +118,10 @@ This is a continuation note, not a completion or release claim.
    do not claim a profile is durable merely because NetworkManager lists it.
 3. Run all source checks, then build and test BIOS/UEFI/QEMU on a Debian 13
    Trixie build host meeting the builder's documented resource requirements.
-4. Continue the broader distribution inventory and implementation matrix:
-   desktop, drivers, package store, updates, installer/recovery, identity,
-   security, and hardware acceptance remain outside the scope completed here.
+4. Continue the source inventory beyond the inspected package list, extracted
+   skeleton and selected systemd links; verify additional reference archives,
+   configurations and service dependencies before treating the inventory as
+   exhaustive.
 5. Continue runtime testing on the target Debian 13 image; the full GTK
    acceptance script now passes in isolated Xvfb sessions, but that is not
    equivalent to acceptance on the built ISO.
