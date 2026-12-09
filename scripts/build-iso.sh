@@ -395,6 +395,7 @@ install -m 0644 "$PROJECT_DIR/desktop/isox-drivers.desktop" config/includes.chro
 install -m 0644 "$PROJECT_DIR/desktop/isox-wifi.desktop" config/includes.chroot/usr/share/applications/isox-wifi.desktop
 install -m 0644 "$PROJECT_DIR/desktop/isox-wifi-autostart.desktop" config/includes.chroot/etc/xdg/autostart/isox-wifi-panel.desktop
 install -m 0644 "$PROJECT_DIR/desktop/nm-applet-disable.desktop" config/includes.chroot/etc/xdg/autostart/nm-applet.desktop
+install -m 0644 "$PROJECT_DIR/desktop/pasystray-disable.desktop" config/includes.chroot/etc/xdg/autostart/pasystray.desktop
 cat > config/includes.chroot/etc/xdg/autostart/isox-shell.desktop <<'ISOX_AUTOSTART'
 [Desktop Entry]
 Type=Application
@@ -539,8 +540,8 @@ fi
 if command -v blueman-applet >/dev/null 2>&1; then
   blueman-applet >/tmp/isox-blueman.log 2>&1 &
 fi
-if command -v volumeicon >/dev/null 2>&1; then
-  volumeicon >/tmp/isox-volume.log 2>&1 &
+if command -v pasystray >/dev/null 2>&1; then
+  pasystray >/tmp/isox-audio.log 2>&1 &
 fi
 if command -v xfce4-power-manager >/dev/null 2>&1; then
   xfce4-power-manager >/tmp/isox-power.log 2>&1 &

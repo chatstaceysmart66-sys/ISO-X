@@ -136,9 +136,28 @@ def test_browser_homepage_is_staged_and_configured():
 def test_pipewire_user_session_and_saved_network_profiles_are_configured():
     build_script = (ROOT / "scripts/build-iso.sh").read_text(encoding="utf-8")
     hook = (ROOT / "config/hooks/live/0300-isox-services.hook.chroot").read_text(encoding="utf-8")
+    packages = (ROOT / "config/package-lists/iso-x.list.chroot").read_text(encoding="utf-8")
+    panel = ET.parse(ROOT / "desktop/xfce4-panel.xml").getroot()
     for unit in ("pipewire.socket", "pipewire-pulse.socket", "wireplumber.service"):
         assert f"default.target.wants/{unit}" in build_script
     assert "install -d -o root -g root -m 0700 /etc/NetworkManager/system-connections" in hook
+    assert "pasystray" in packages
+    assert "volumeicon-alsa" not in packages
+    assert "command -v pasystray" in build_script
+    assert "pasystray >/tmp/isox-audio.log" in build_script
+    assert "volumeicon >/tmp/isox-volume.log" not in build_script
+    assert "pasystray-disable.desktop" in build_script
+    disabled_pasystray = (ROOT / "desktop/pasystray-disable.desktop").read_text(encoding="utf-8")
+    assert "Hidden=true" in disabled_pasystray
+    panel_plugins = [
+        prop.attrib.get("value")
+        for prop in panel.findall(".//property[@name='plugins']/property")
+    ]
+    assert "pulseaudio" in panel_plugins
+    assert any(
+        plugin == "systray" for plugin in panel_plugins
+    )
+    assert "panel_items = LTESC" in (ROOT / "desktop/tint2rc").read_text(encoding="utf-8")
 
 
 def test_openbox_network_bluetooth_and_audio_shortcuts_use_packaged_controls():
@@ -162,6 +181,10 @@ def test_openbox_network_bluetooth_and_audio_shortcuts_use_packaged_controls():
         "/usr/local/bin/isox-system-control audio mute"
     )
     assert {"network-manager-gnome", "blueman"} <= packages
+    assert "blueman-applet >/tmp/isox-blueman.log" in build
+    assert "systemctl enable bluetooth.service" in (
+        ROOT / "config/hooks/live/0300-isox-services.hook.chroot"
+    ).read_text(encoding="utf-8")
     assert (
         'isox-system-control.py" config/includes.chroot/usr/local/bin/isox-system-control'
         in build

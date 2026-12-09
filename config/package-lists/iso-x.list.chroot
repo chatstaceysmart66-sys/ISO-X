@@ -70,7 +70,7 @@ pciutils
 usbutils
 firmware-intel-sound
 firmware-sof-signed
-volumeicon-alsa
+pasystray
 libspa-0.2-bluetooth
 cups
 cups-client

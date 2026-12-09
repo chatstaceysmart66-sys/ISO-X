@@ -59,7 +59,7 @@
 - قائمة الحزم تتضمن `live-boot`, `live-config`, `live-config-systemd`, `lightdm`, `lightdm-gtk-greeter`, و`systemd-sysv` (`config/package-lists/iso-x.list.chroot:8-19`). `username=user` في bootappend، وhook يهيئ greeter artwork فقط؛ لا يحدد المصدر كلمة مرور أو إعداد LightDM autologin صريحاً. المستخدم الفعلي، صلاحيات sudo، طريقة autologin، وتسلسل PAM تحتاج قراءة rootfs/اختبار إقلاع.
 - خدمة LightDM مثبتة كحزمة، لكن hook لا ينفذ `systemctl enable lightdm` صراحة. ما إذا كان package maintainer/live-config يفعّلها في image غير متحقق منه هنا.
 - zram خدمة system-level مفعلة عبر symlink. `isox-preload.timer` يُضاف لحسابات skeleton ليبدأ بعد تسجيل الدخول، والبرنامج لا يعمل إلا إذا وافق المستخدم من إعدادات ISO-X.
-- `scripts/build-iso.sh:359-397` يولد Openbox autostart: PCManFM desktop، tint2، nm-applet، blueman-applet، volumeicon، xfce4-power-manager، lxpolkit، IBus ثم `exec /usr/local/bin/iso-x`. هذه البرامج تُشغّل عند فتح جلسة Openbox؛ لم يُثبت دخول مستخدم حي أو ظهور Xorg فعلياً.
+- `scripts/build-iso.sh` يولد Openbox autostart: PCManFM desktop، tint2، لوحة Wi-Fi في ISO-X، blueman-applet، pasystray المتصل بـPipeWire Pulse، xfce4-power-manager، lxpolkit وIBus ثم `exec /usr/local/bin/iso-x`. في XFCE يُستخدم plugin الصوت المدمج، ويُعطّل autostart العام لـpasystray لمنع التكرار. هذه إعدادات مصدرية؛ لم يُتحقق من ظهور الأيقونات على عتاد/جلسة فعلية.
 - إعداد plymouth/theme موجود في hooks، لكن لا يثبت ظهور splash أو تسلسل الانتقال الرسومي.
 
 ## 5. خريطة الحزم والميزات
