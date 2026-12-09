@@ -24,6 +24,43 @@ def test_wifi_credential_validation_rejects_control_chars():
     assert not module.wifi_connect("ssid", "x" * 1025).success
 
 
+def test_wifi_status_preserves_escaped_delimiters_and_unicode_ssids():
+    module = load_module()
+    completed = module.subprocess.CompletedProcess(
+        [],
+        0,
+        "yes:شبكة\\:العائلة:WPA2:81\nno:Lab\\\\Guest:WPA2:40\n",
+        "",
+    )
+    with patch.object(module, "tool", return_value="/usr/bin/nmcli"), patch.object(
+        module, "run", return_value=completed
+    ):
+        result = module.wifi_status()
+
+    assert result.success
+    assert result.data["networks"] == [
+        {"active": True, "ssid": "شبكة:العائلة", "security": "WPA2", "signal": "81"},
+        {"active": False, "ssid": "Lab\\Guest", "security": "WPA2", "signal": "40"},
+    ]
+
+
+def test_saved_wifi_unescapes_unicode_connection_names():
+    module = load_module()
+    completed = module.subprocess.CompletedProcess(
+        [],
+        0,
+        "شبكة\\:البيت:802-11-wireless\nOffice:802-3-ethernet\n",
+        "",
+    )
+    with patch.object(module, "tool", return_value="/usr/bin/nmcli"), patch.object(
+        module, "run", return_value=completed
+    ):
+        result = module.saved_wifi()
+
+    assert result.success
+    assert result.data["networks"] == ["شبكة:البيت"]
+
+
 def test_wifi_connect_sends_password_on_stdin_not_in_nmcli_arguments():
     module = load_module()
     completed = module.subprocess.CompletedProcess([], 0, "connected", "")

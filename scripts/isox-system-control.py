@@ -39,6 +39,27 @@ def tool(name: str) -> str:
     return path
 
 
+def parse_nmcli_terse_fields(line: str) -> list[str]:
+    fields = []
+    field = []
+    escaped = False
+    for character in line:
+        if escaped:
+            field.append(character)
+            escaped = False
+        elif character == "\\":
+            escaped = True
+        elif character == ":":
+            fields.append("".join(field))
+            field.clear()
+        else:
+            field.append(character)
+    if escaped:
+        field.append("\\")
+    fields.append("".join(field))
+    return fields
+
+
 def network_status() -> Result:
     nmcli = tool("nmcli")
     result = run([nmcli, "-t", "-f", "TYPE,STATE,CONNECTION", "device", "status"])
@@ -46,7 +67,7 @@ def network_status() -> Result:
         return Result(False, result.stderr.strip() or "NetworkManager status failed")
     devices = []
     for line in result.stdout.splitlines():
-        fields = line.split(":")
+        fields = parse_nmcli_terse_fields(line)
         if len(fields) >= 3:
             devices.append({"type": fields[0], "state": fields[1], "connection": fields[2]})
     return Result(True, "Network status read", {"devices": devices})
@@ -59,7 +80,7 @@ def wifi_status() -> Result:
         return Result(False, result.stderr.strip() or "Wi-Fi scan failed")
     networks = []
     for line in result.stdout.splitlines():
-        fields = line.split(":")
+        fields = parse_nmcli_terse_fields(line)
         if len(fields) >= 4:
             networks.append({
                 "active": fields[0] == "yes",
@@ -91,11 +112,11 @@ def saved_wifi() -> Result:
     result = run([nmcli, "-t", "-f", "NAME,TYPE", "connection", "show"])
     if result.returncode:
         return Result(False, result.stderr.strip() or "Saved connections could not be read")
-    networks = [
-        line.rsplit(":", 1)[0]
-        for line in result.stdout.splitlines()
-        if line.endswith(":802-11-wireless")
-    ]
+    networks = []
+    for line in result.stdout.splitlines():
+        fields = parse_nmcli_terse_fields(line)
+        if len(fields) == 2 and fields[1] == "802-11-wireless":
+            networks.append(fields[0])
     return Result(True, "Saved Wi-Fi connections read", {"networks": networks})
 
 
@@ -107,7 +128,7 @@ def vpn_status() -> Result:
     connections = []
     active = []
     for line in result.stdout.splitlines():
-        fields = line.rsplit(":", 2)
+        fields = parse_nmcli_terse_fields(line)
         if len(fields) == 3 and "vpn" in fields[1].lower():
             record = {"name": fields[0], "active": fields[2].lower() == "activated"}
             connections.append(record)
