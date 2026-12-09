@@ -65,6 +65,28 @@ This is a continuation note, not a completion or release claim.
   17 columns. It records source evidence separately from runtime assertions.
 - No ISO was built, and no USB reboot or physical Wi-Fi acceptance was run.
 
+## GTK runtime stabilization follow-up
+
+- Each GUI scenario now runs in its own `xvfb-run` server and Openbox process;
+  this prevents windows, focus, and XKB state from earlier scenarios leaking
+  into later assertions.
+- The GTK text-input scenario initializes its Arabic/English XKB layout itself
+  rather than relying on the preceding keyboard-layout scenario.
+- Launcher window discovery waits for the mapped visible window and, on
+  failure, reports process status, matching windows, the window-manager list,
+  and launcher stderr.
+- The full GTK runtime script passed **3 consecutive runs**; each run passed
+  all **13 isolated GUI scenarios**. The repository source-check runner also
+  passed its `gtk-window-runtime` check.
+- Full pytest: **86 passed, 6 subtests passed**. USB persistence image,
+  mocked LUKS initramfs, and writer validation checks all passed again.
+- The complete `scripts/run-source-checks.py` run passed every check, including
+  Python compilation, pytest, smoke/build/source contracts, USB/LUKS, QEMU
+  validation, GTK runtime, shell syntax and ShellCheck, desktop-file
+  validation, XML/SVG validation, and `git diff --check`.
+- These are source/simulation results only; physical USB, Wi-Fi, Bluetooth,
+  and ISO build acceptance remain unverified.
+
 ## Remaining high-priority work
 
 1. Add an end-to-end guest test that boots a persistence-enabled USB image,
@@ -80,8 +102,9 @@ This is a continuation note, not a completion or release claim.
 4. Continue the broader distribution inventory and implementation matrix:
    desktop, drivers, package store, updates, installer/recovery, identity,
    security, and hardware acceptance remain outside the scope completed here.
-5. Diagnose and stabilize the full-sequence GTK minimize/window-close
-   acceptance test before treating the source-check runner as fully green.
+5. Continue runtime testing on the target Debian 13 image; the full GTK
+   acceptance script now passes in isolated Xvfb sessions, but that is not
+   equivalent to acceptance on the built ISO.
 6. Add complete Bluetooth UI/device acceptance and explicit active-persistence
    status; package presence and an applet launch are not proof of working
    hardware controls.

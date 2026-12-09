@@ -562,6 +562,41 @@ def _wait_for_text(path: Path, expected: str | Callable[[str], bool]) -> None:
     raise AssertionError(f"expected typed text {expected!r}, received {actual!r}")
 
 
+def _wait_for_window(process: subprocess.Popen[str], title: str) -> str:
+    deadline = time.monotonic() + 10
+    command = ["xdotool", "search", "--onlyvisible", "--name", title]
+    while time.monotonic() < deadline:
+        result = subprocess.run(
+            command, capture_output=True, text=True, check=False, timeout=2
+        )
+        if result.returncode == 0 and result.stdout.strip():
+            return result.stdout.strip().splitlines()[0]
+        if process.poll() is not None:
+            break
+        time.sleep(0.05)
+
+    all_windows = subprocess.run(
+        ["xdotool", "search", "--name", title],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=2,
+    )
+    window_list = subprocess.run(
+        ["wmctrl", "-l"], capture_output=True, text=True, check=False, timeout=2
+    )
+    if process.poll() is None:
+        process.terminate()
+    _stdout, stderr = process.communicate(timeout=5)
+    raise AssertionError(
+        f"launcher window {title!r} did not become visible; "
+        f"process_exit={process.returncode}; "
+        f"matching_windows={all_windows.stdout.strip()!r}; "
+        f"wmctrl={window_list.stdout.strip()!r}; "
+        f"result={result.stdout.strip()!r}; stderr={stderr}"
+    )
+
+
 def exercise_gtk_text_input() -> None:
     with tempfile.TemporaryDirectory(prefix="isox-gtk-input-") as directory:
         result_path = Path(directory) / "entry.txt"
@@ -976,10 +1011,7 @@ def exercise_application_launcher() -> None:
             click_x, click_y = (
                 int(value) for value in (root / "app-click.txt").read_text(encoding="utf-8").split(",")
             )
-            window_id = run(
-                ["xdotool", "search", "--sync", "--onlyvisible", "--name", "ISO-X Applications"],
-                timeout=10,
-            ).splitlines()[0]
+            window_id = _wait_for_window(process, "ISO-X Applications")
             x, y, width, height = screen_geometry(window_id)
             assert x <= click_x < x + width and y <= click_y < y + height, (
                 f"app click target {(click_x, click_y)} is outside launcher {(x, y, width, height)}"
@@ -1052,7 +1084,7 @@ def exercise_application_launcher() -> None:
                 process.wait(timeout=5)
 
 
-def main() -> int:
+def run_case(case: str) -> None:
     keyboard_config = tempfile.TemporaryDirectory(prefix="isox-keyboard-runtime-")
     isox_keyboard.PREFERENCE_PATH = Path(keyboard_config.name) / "iso-x" / "keyboard-layout"
     openbox = subprocess.Popen(
@@ -1060,25 +1092,104 @@ def main() -> int:
         stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True,
     )
     try:
-        wait_for_openbox()
-        exercise_keyboard_layouts()
-        exercise_gtk_text_input()
-        exercise_application_launcher()
-        exercise_driver_manager()
-        exercise_click_to_focus_content()
-        exercise_alt_tab_focus_routing()
-        exercise_terminal_text_input()
-        exercise_window_management()
-        exercise_pointer_move_and_resize()
-        exercise_titlebar_double_click()
-        exercise_close_button()
-        exercise_alt_f4()
-        exercise_close_while_modal_dialog_is_open()
+        try:
+            wait_for_openbox()
+        except AssertionError as error:
+            if openbox.poll() is None:
+                openbox.terminate()
+            _stdout, stderr = openbox.communicate(timeout=5)
+            raise AssertionError(f"{error}; Openbox stderr={stderr}") from error
+        if case == "gtk-text-input":
+            run([
+                "setxkbmap",
+                "-layout",
+                "ara,us",
+                "-option",
+                "grp:alt_shift_toggle_bidir",
+            ])
+        cases = {
+            "keyboard-layouts": exercise_keyboard_layouts,
+            "gtk-text-input": exercise_gtk_text_input,
+            "application-launcher": exercise_application_launcher,
+            "driver-manager": exercise_driver_manager,
+            "click-to-focus": exercise_click_to_focus_content,
+            "alt-tab-focus": exercise_alt_tab_focus_routing,
+            "terminal-text-input": exercise_terminal_text_input,
+            "window-management": exercise_window_management,
+            "pointer-move-resize": exercise_pointer_move_and_resize,
+            "titlebar-double-click": exercise_titlebar_double_click,
+            "close-button": exercise_close_button,
+            "alt-f4": exercise_alt_f4,
+            "modal-close": exercise_close_while_modal_dialog_is_open,
+        }
+        cases[case]()
     finally:
         openbox.terminate()
         openbox.wait(timeout=5)
         keyboard_config.cleanup()
-    print("PASS: Openbox window controls, titlebar movement, all eight resize zones, Alt+Tab focus routing, and GTK/xterm AR↔EN input checks pass.")
+
+
+def main() -> int:
+    cases = (
+        "keyboard-layouts",
+        "gtk-text-input",
+        "application-launcher",
+        "driver-manager",
+        "click-to-focus",
+        "alt-tab-focus",
+        "terminal-text-input",
+        "window-management",
+        "pointer-move-resize",
+        "titlebar-double-click",
+        "close-button",
+        "alt-f4",
+        "modal-close",
+    )
+    if len(sys.argv) == 3 and sys.argv[1] == "--case":
+        if sys.argv[2] not in cases:
+            print(f"Unknown GTK runtime case: {sys.argv[2]}", file=sys.stderr)
+            return 2
+        run_case(sys.argv[2])
+        return 0
+    if len(sys.argv) != 1:
+        print(f"Usage: {sys.argv[0]} [--case CASE]", file=sys.stderr)
+        return 2
+
+    for case in cases:
+        command = [
+            "xvfb-run",
+            "-a",
+            "-s",
+            "-screen 0 1366x1024x24",
+            sys.executable,
+            str(Path(__file__).resolve()),
+            "--case",
+            case,
+        ]
+        try:
+            result = subprocess.run(
+                command,
+                capture_output=True,
+                text=True,
+                timeout=90,
+                check=False,
+            )
+        except subprocess.TimeoutExpired as error:
+            print(f"FAIL {case}: isolated Xvfb case exceeded 90 seconds", file=sys.stderr)
+            if error.stdout:
+                print(error.stdout, file=sys.stderr)
+            if error.stderr:
+                print(error.stderr, file=sys.stderr)
+            return 1
+        if result.returncode:
+            print(f"FAIL {case}: exit={result.returncode}", file=sys.stderr)
+            if result.stdout:
+                print(result.stdout, file=sys.stderr)
+            if result.stderr:
+                print(result.stderr, file=sys.stderr)
+            return result.returncode
+        print(f"PASS {case}")
+    print("PASS: all GTK/Openbox cases passed in independent Xvfb servers.")
     return 0
 
 
