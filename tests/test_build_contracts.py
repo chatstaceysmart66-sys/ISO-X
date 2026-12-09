@@ -21,6 +21,11 @@ packages = {line.strip() for line in packages_text.splitlines() if line.strip() 
 licenses = (ROOT / "docs/THIRD_PARTY_LICENSES.md").read_text(encoding="utf-8")
 assert {"fdisk", "e2fsprogs"} <= packages, "Persistence requires MBR tooling and ext4 utilities."
 assert "gdisk" not in packages, "The ISO hybrid GPT entries intentionally overlap; persistence uses the MBR."
+assert {
+    "thunar-volman", "xfce4-notifyd", "light-locker", "spice-vdagent",
+    "open-vm-tools", "qemu-guest-agent", "deja-dup", "rsync", "cups",
+    "system-config-printer", "sane-utils", "sane-airscan",
+} <= packages, "Desktop devices, notifications, VM integration, and backup/printing support are incomplete."
 
 # BIOS-compatible SYSLINUX plus UEFI GRUB are explicit for deterministic output.
 assert '--binary-images iso-hybrid' in auto
@@ -236,6 +241,9 @@ def test_isox_wifi_panel_is_staged_and_replaces_the_duplicate_applet():
         assert destination in openbox_autostart
     assert "isox-wifi-panel >/tmp/isox-wifi-panel.log" in openbox_autostart
     assert "nm-applet >/tmp/isox-nm-applet.log" not in openbox_autostart
+    assert "/usr/lib/x86_64-linux-gnu/xfce4/notifyd/xfce4-notifyd" in openbox_autostart
+    assert "light-locker >/tmp/isox-light-locker.log" in openbox_autostart
+    assert '[[ -e /dev/virtio-ports/com.redhat.spice.0 ]]' in openbox_autostart
     assert "systray" in (ROOT / "desktop/tint2rc").read_text(encoding="utf-8")
     assert any(
         prop.attrib.get("value") == "systray"

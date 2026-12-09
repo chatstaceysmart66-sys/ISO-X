@@ -555,6 +555,15 @@ fi
 if command -v ibus-daemon >/dev/null 2>&1; then
   ibus-daemon -drx >/tmp/isox-ibus.log 2>&1 &
 fi
+if [[ -x /usr/lib/x86_64-linux-gnu/xfce4/notifyd/xfce4-notifyd ]]; then
+  /usr/lib/x86_64-linux-gnu/xfce4/notifyd/xfce4-notifyd >/tmp/isox-notifyd.log 2>&1 &
+fi
+if command -v light-locker >/dev/null 2>&1; then
+  light-locker >/tmp/isox-light-locker.log 2>&1 &
+fi
+if [[ -e /dev/virtio-ports/com.redhat.spice.0 ]] && command -v spice-vdagent >/dev/null 2>&1; then
+  spice-vdagent >/tmp/isox-spice-vdagent.log 2>&1 &
+fi
 exec /usr/local/bin/iso-x
 AUTOSTART
 chmod 0755 config/includes.chroot/etc/skel/.config/openbox/autostart

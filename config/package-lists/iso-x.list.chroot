@@ -149,6 +149,7 @@ vlc-l10n
 debian-installer-launcher
 # Functional desktop applications and Windows-like equivalents
 thunar
+thunar-volman
 thunar-archive-plugin
 xclip
 xfce4
@@ -181,11 +182,20 @@ gnome-system-monitor
 xfce4-power-manager
 xfce4-notifyd
 libnotify-bin
+light-locker
+spice-vdagent
+open-vm-tools
+qemu-guest-agent
+deja-dup
+rsync
+cups
+system-config-printer
+sane-utils
+sane-airscan
 dmz-cursor-theme
 hardinfo
 gnome-calendar
 gnome-disk-utility
-light-locker
 filezilla
 thunderbird
 gimp
