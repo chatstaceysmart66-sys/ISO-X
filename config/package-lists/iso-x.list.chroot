@@ -74,6 +74,7 @@ volumeicon-alsa
 libspa-0.2-bluetooth
 cups
 cups-client
+system-config-printer
 printer-driver-gutenprint
 printer-driver-hpcups
 printer-driver-cups-pdf

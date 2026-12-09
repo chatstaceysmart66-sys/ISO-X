@@ -513,6 +513,58 @@ def exercise_driver_manager() -> None:
     ], calls
 
 
+def exercise_settings_center() -> None:
+    import gi
+    gi.require_version("Gtk", "3.0")
+    from gi.repository import Gtk
+    from unittest.mock import patch
+
+    original_home = os.environ.get("HOME")
+    with tempfile.TemporaryDirectory(prefix="isox-settings-center-") as temporary:
+        os.environ["HOME"] = temporary
+        import iso_x_gtk
+
+        iso_x_gtk.DB_PATH = Path(temporary) / ".local/share/iso-x/settings-test.db"
+        with patch.object(iso_x_gtk, "settings_action_available", return_value=True):
+            window = iso_x_gtk.ISOXGtk()
+        try:
+            expected_actions = {action for action, _label, _argv in iso_x_gtk.SETTINGS_ACTIONS}
+            assert set(window.settings_buttons) == expected_actions
+            window.show_all()
+            window.show_settings()
+            while Gtk.events_pending():
+                Gtk.main_iteration_do(False)
+            assert window.stack.get_visible_child_name() == "settings"
+            assert window.settings_buttons["printers"].get_visible()
+            with patch.object(iso_x_gtk.shutil, "which", return_value="/test/command"), patch.object(
+                iso_x_gtk.subprocess, "Popen"
+            ) as popen:
+                window.settings_buttons["printers"].clicked()
+            assert popen.call_args.args[0] == ["system-config-printer"]
+            assert window.store.db.execute(
+                "SELECT app_id FROM local_app_usage ORDER BY rowid DESC LIMIT 1"
+            ).fetchone() == ("printers",)
+            with patch.object(iso_x_gtk.shutil, "which", return_value=None):
+                assert not iso_x_gtk.settings_action_available(("missing-panel",))
+            with patch.object(iso_x_gtk.shutil, "which", return_value="/test/python"):
+                assert not iso_x_gtk.settings_action_available(
+                    ("/test/python", "/missing/panel.py")
+                )
+            with patch.object(
+                iso_x_gtk,
+                "settings_action_available",
+                side_effect=lambda argv: argv[0] == "system-config-printer",
+            ):
+                window._settings_page()
+            assert set(window.settings_buttons) == {"printers"}
+        finally:
+            window.destroy()
+            if original_home is None:
+                os.environ.pop("HOME", None)
+            else:
+                os.environ["HOME"] = original_home
+
+
 def exercise_close_while_modal_dialog_is_open() -> None:
     process, home, window_id = launch_window()
     run(["xdotool", "windowactivate", "--sync", window_id])
@@ -1276,6 +1328,7 @@ def run_case(case: str) -> None:
             "application-launcher": exercise_application_launcher,
             "wifi-panel": exercise_wifi_panel,
             "driver-manager": exercise_driver_manager,
+            "settings-center": exercise_settings_center,
             "click-to-focus": exercise_click_to_focus_content,
             "alt-tab-focus": exercise_alt_tab_focus_routing,
             "terminal-text-input": exercise_terminal_text_input,
@@ -1300,6 +1353,7 @@ def main() -> int:
         "application-launcher",
         "wifi-panel",
         "driver-manager",
+        "settings-center",
         "click-to-focus",
         "alt-tab-focus",
         "terminal-text-input",

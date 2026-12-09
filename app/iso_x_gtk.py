@@ -5,6 +5,7 @@ import logging, os, sys, time, json, shutil, subprocess, platform, sqlite3, hash
 from pathlib import Path
 
 import gi
+gi.require_version("Gdk", "3.0")
 gi.require_version("Gtk", "3.0")
 from gi.repository import Gtk, Gdk, GLib, Pango
 from isox_keyboard import current_layout, toggle_layout
@@ -28,6 +29,42 @@ HOME = Path.home()
 DATA_DIR = HOME / ".local/share/iso-x"
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 DB_PATH = DATA_DIR / "iso-x.db"
+
+SETTINGS_ACTIONS = (
+    ("network", "الشبكة والواي فاي", ("/usr/local/bin/isox-wifi-panel",)),
+    ("bluetooth", "البلوتوث", ("blueman-manager",)),
+    ("sound", "الصوت", ("pavucontrol",)),
+    ("display", "الشاشات", ("xfce4-display-settings",)),
+    ("power", "الطاقة والسطوع", ("xfce4-power-manager-settings",)),
+    ("keyboard", "لوحة المفاتيح واللغة", ("xfce4-keyboard-settings",)),
+    ("input-methods", "اللغات وطرق الإدخال", ("ibus-setup",)),
+    ("mouse", "الفأرة ولوحة اللمس", ("xfce4-mouse-settings",)),
+    ("appearance", "الخلفية والمظهر", ("xfce4-appearance-settings",)),
+    ("accessibility", "إمكانية الوصول", ("xfce4-accessibility-settings",)),
+    ("defaults", "التطبيقات الافتراضية", ("xfce4-mime-settings",)),
+    (
+        "applications",
+        "البرامج والتحديثات",
+        ("/usr/bin/python3", "/usr/share/iso-x/isox_appcenter.py"),
+    ),
+    (
+        "drivers",
+        "تعريفات الأجهزة",
+        ("/usr/bin/python3", "/usr/share/iso-x/isox_driver_manager.py"),
+    ),
+    ("printers", "الطابعات", ("system-config-printer",)),
+    ("all-settings", "كل إعدادات XFCE", ("xfce4-settings-manager",)),
+)
+
+
+def settings_action_available(argv):
+    if not argv or not shutil.which(argv[0]):
+        return False
+    return all(
+        not argument.endswith(".py") or Path(argument).is_file()
+        for argument in argv[1:]
+    )
+
 
 CSS = f"""
 window, .background {{ background: {BG}; color: {WHITE}; }}
@@ -569,9 +606,32 @@ class ISOXGtk(Gtk.Window):
         page.set_margin_start(24); page.set_margin_top(22)
         title = Gtk.Label(label="ISO-Control · الإعدادات", xalign=0); title.get_style_context().add_class("iso-title"); page.pack_start(title, False, False, 0)
         info = Gtk.Label(label="النظام الأساسي: Debian Linux\nواجهة ISO-X: GTK3 + Openbox\nالمتصفحات: Firefox ESR وNetSurf\nالتحليلات البعيدة: معطلة\nاسم المطور المعروض: عبدالله لازم", xalign=0); info.set_line_wrap(True); page.pack_start(info, False, False, 0)
-        network = Gtk.Button(label="إعدادات الشبكة")
-        network.connect("clicked", lambda *_: self.launch_app("network", ["/usr/local/bin/isox-wifi-panel"]))
-        page.pack_start(network, False, False, 0)
+        settings_grid = Gtk.Grid(column_spacing=8, row_spacing=8)
+        settings_grid.set_column_homogeneous(True)
+        self.settings_buttons = {}
+        for action, label, argv in SETTINGS_ACTIONS:
+            if not settings_action_available(argv):
+                continue
+            button = Gtk.Button(label=label)
+            button.connect(
+                "clicked",
+                lambda _button, app_id=action, command=argv: self.launch_app(
+                    app_id, list(command)
+                ),
+            )
+            settings_grid.attach(
+                button,
+                len(self.settings_buttons) % 2,
+                len(self.settings_buttons) // 2,
+                1,
+                1,
+            )
+            self.settings_buttons[action] = button
+        settings_scroll = Gtk.ScrolledWindow()
+        settings_scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        settings_scroll.set_vexpand(True)
+        settings_scroll.add(settings_grid)
+        page.pack_start(settings_scroll, True, True, 0)
         btn = Gtk.Button(label="تبديل وضع الأداء الأقصى"); btn.connect("clicked", self.toggle_performance); page.pack_start(btn, False, False, 0)
         preload = Gtk.CheckButton(label="السماح بالتحميل المسبق الذكي (محلي فقط، اختياري)")
         current = self.store.db.execute("SELECT setting_value FROM privacy_settings WHERE setting_key='preload_enabled'").fetchone()

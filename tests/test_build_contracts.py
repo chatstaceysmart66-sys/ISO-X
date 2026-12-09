@@ -211,7 +211,7 @@ def test_isox_wifi_panel_is_staged_and_replaces_the_duplicate_applet():
     assert "Gtk.StatusIcon.new_from_icon_name" in panel
     assert "network-wireless-signal-excellent-symbolic" in panel
     assert "nm-connection-editor" in panel
-    assert '["/usr/local/bin/isox-wifi-panel"]' in shell
+    assert '("/usr/local/bin/isox-wifi-panel",)' in shell
     assert "network-manager-gnome" in packages
 
 
@@ -331,6 +331,29 @@ def test_driver_manager_is_packaged_and_exposed_from_welcome():
     assert "nvidia-driver" not in manager, "The UI must delegate package policy to the Debian-only backend."
     assert "OnlyShowIn=XFCE;" in build and "Exec=/usr/local/bin/iso-x" in build
     assert "user-dirs-update-gtk.desktop" in build and "Hidden=true" in build
+
+
+def test_settings_center_routes_to_installed_debian_panels():
+    source = (ROOT / "app/iso_x_gtk.py").read_text(encoding="utf-8")
+    packages = (ROOT / "config/package-lists/iso-x.list.chroot").read_text(encoding="utf-8")
+    assert "def settings_action_available(argv):" in source
+    assert "self.settings_buttons[action] = button" in source
+    for action in (
+        "blueman-manager",
+        "pavucontrol",
+        "xfce4-display-settings",
+        "xfce4-power-manager-settings",
+        "xfce4-keyboard-settings",
+        "ibus-setup",
+        "xfce4-mouse-settings",
+        "xfce4-appearance-settings",
+        "xfce4-accessibility-settings",
+        "xfce4-mime-settings",
+        "system-config-printer",
+        "xfce4-settings-manager",
+    ):
+        assert action in source
+    assert "system-config-printer" in packages
 
 
 def test_ibus_has_one_openbox_autostart_entry():
